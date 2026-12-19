@@ -1,0 +1,6 @@
+# <type>(<scope>): <subject>
+#
+# Types: feat, fix, docs, refactor, test, chore, ci, style, perf
+# Scopes: core, interfaces, transport, auth, verify, update, espidf, esp32, esp8266, examples, ci, docs, wiki
+# Rules: imperative mood, lowercase, no trailing period, max 72 chars
+# Breaking change: add ! before : and explain in body
