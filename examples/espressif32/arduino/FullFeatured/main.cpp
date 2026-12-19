@@ -1,10 +1,6 @@
 #if defined(ESP32) && defined(ARDUINO)
 
-#include <Arduino.h>
-#include <Preferences.h>
-#include <WiFi.h>
-#include <ctime>
-
+#include "../ExampleSupport.h"
 #include "esp32_clock.h"
 #include "esp32_crypto.h"
 #include "esp32_device.h"
@@ -13,7 +9,11 @@
 #include "esp32_system.h"
 #include "esp32_transport.h"
 #include "esp32_updater.h"
-#include "../ExampleSupport.h"
+
+#include <Arduino.h>
+#include <Preferences.h>
+#include <WiFi.h>
+#include <ctime>
 
 static fota::Esp32Transport transport;
 static fota::Esp32Updater native_updater;
@@ -37,26 +37,25 @@ static uint32_t retry_delay_ms = 1000U;
 static uint64_t ntp_deadline_ms = 0U;
 static bool ntp_ready = false;
 
-static fota::FotaClient &client() {
+static fota::FotaClient& client() {
     static fota::fota_pinned_signing_key_t trust = {};
     static const bool trust_loaded = fota_example::load_signing_trust(trust);
     (void)trust_loaded;
-    static fota::FotaClient instance(
-        fota::fota_dependencies_t{transport, updater, nullptr, crypto, device,
-                                  system_adapter, clock_adapter, logger},
-        config, trust, fota_example::kServerUrl, fota_example::kHardwareModel,
-        fota_example::kCurrentVersion);
+    static fota::FotaClient instance(fota::fota_dependencies_t{transport, updater, nullptr, crypto,
+                                                               device, system_adapter,
+                                                               clock_adapter, logger},
+                                     config, trust, fota_example::kServerUrl,
+                                     fota_example::kHardwareModel, fota_example::kCurrentVersion);
     return instance;
 }
 
 static bool load_wifi_credentials() {
     Preferences preferences;
-    if (!preferences.begin("fota_net", true)) return false;
+    if (!preferences.begin("fota_net", true))
+        return false;
     const bool loaded =
-        fota_example::read_string(preferences, "ssid", wifi_ssid,
-                                  sizeof(wifi_ssid)) &&
-        fota_example::read_string(preferences, "password", wifi_password,
-                                  sizeof(wifi_password));
+        fota_example::read_string(preferences, "ssid", wifi_ssid, sizeof(wifi_ssid)) &&
+        fota_example::read_string(preferences, "password", wifi_password, sizeof(wifi_password));
     preferences.end();
     return loaded;
 }
@@ -68,14 +67,10 @@ static void lifecycle_callback(fota::fota_state_t state) {
 static void show_progress() {
     const size_t total = updater.total_bytes();
     const size_t received = updater.received_bytes();
-    const uint8_t percentage = total == 0U
-        ? 0U
-        : static_cast<uint8_t>((received * 100U) / total);
+    const uint8_t percentage = total == 0U ? 0U : static_cast<uint8_t>((received * 100U) / total);
     if (percentage != previous_percentage || received == total) {
-        Serial.printf("[download] %u%% (%u/%u bytes)\n",
-                      static_cast<unsigned>(percentage),
-                      static_cast<unsigned>(received),
-                      static_cast<unsigned>(total));
+        Serial.printf("[download] %u%% (%u/%u bytes)\n", static_cast<unsigned>(percentage),
+                      static_cast<unsigned>(received), static_cast<unsigned>(total));
         previous_percentage = percentage;
     }
 }
@@ -89,12 +84,9 @@ static void shut_down_peripherals_before_reboot() {
 static void schedule_retry(uint64_t now_ms) {
     retry_waiting = true;
     retry_at_ms = now_ms + retry_delay_ms;
-    Serial.printf("Retry scheduled in %u ms.\n",
-                  static_cast<unsigned>(retry_delay_ms));
+    Serial.printf("Retry scheduled in %u ms.\n", static_cast<unsigned>(retry_delay_ms));
     if (retry_delay_ms < 60000U) {
-        retry_delay_ms = retry_delay_ms > 30000U
-            ? 60000U
-            : retry_delay_ms * 2U;
+        retry_delay_ms = retry_delay_ms > 30000U ? 60000U : retry_delay_ms * 2U;
     }
 }
 
@@ -154,7 +146,8 @@ void setup() {
 
 void loop() {
     const uint64_t now_ms = clock_adapter.now_ms();
-    if (reboot_requested) return;
+    if (reboot_requested)
+        return;
 
     if (WiFi.status() != WL_CONNECTED) {
         retry_waiting = true;
@@ -165,18 +158,19 @@ void loop() {
         }
         return;
     }
-    if (!synchronize_clock()) return;
+    if (!synchronize_clock())
+        return;
 
     if (retry_waiting) {
-        if (now_ms < retry_at_ms) return;
+        if (now_ms < retry_at_ms)
+            return;
         retry_waiting = false;
         client_started = false;
     }
     if (!client_started) {
         const fota::fota_error_t begin_result = client().begin();
         if (begin_result != fota::fota_error_t::ok) {
-            Serial.printf("FOTA begin failed (%d).\n",
-                          static_cast<int>(begin_result));
+            Serial.printf("FOTA begin failed (%d).\n", static_cast<int>(begin_result));
             schedule_retry(now_ms);
             return;
         }

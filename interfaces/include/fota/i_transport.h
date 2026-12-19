@@ -1,10 +1,10 @@
 #pragma once
 
-#include <stddef.h>
-#include <stdint.h>
-
 #include "fota/fota_error.h"
 #include "fota/fota_types.h"
+
+#include <stddef.h>
+#include <stdint.h>
 
 namespace fota {
 /**
@@ -15,7 +15,7 @@ namespace fota {
  * owned by the caller. Methods are non-blocking or return within their timeout.
  */
 class ITransport {
-public:
+  public:
     virtual ~ITransport() {}
 
     /**
@@ -29,9 +29,8 @@ public:
      * @post Any connection resources remain implementation-owned until close().
      * @threadsafe Not guaranteed; callers must serialize one request at a time.
      */
-    virtual fota_error_t open(const char *method, const char *url,
-                              fota_byte_span_t body, uint32_t timeout_ms,
-                              int32_t &status_out) = 0;
+    virtual fota_error_t open(const char* method, const char* url, fota_byte_span_t body,
+                              uint32_t timeout_ms, int32_t& status_out) = 0;
 
     /**
      * @brief Reads available response bytes into a caller buffer.
@@ -41,7 +40,7 @@ public:
      * @pre open() returned ok.
      * @post Returned bytes remain in out only; implementation performs no copy ownership transfer.
      */
-    virtual fota_error_t read(fota_mutable_span_t out, size_t &bytes_read) = 0;
+    virtual fota_error_t read(fota_mutable_span_t out, size_t& bytes_read) = 0;
 
     /** @brief Closes the active request and releases implementation-owned resources. */
     virtual fota_error_t close() = 0;

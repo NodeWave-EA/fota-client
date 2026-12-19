@@ -1,12 +1,12 @@
 #pragma once
 
+#include "fota/fota_error.h"
+#include "fota/fota_identity.h"
+#include "fota/fota_types.h"
+#include "fota/fota_version.h"
+
 #include <stddef.h>
 #include <stdint.h>
-
-#include "fota/fota_error.h"
-#include "fota/fota_types.h"
-#include "fota/fota_identity.h"
-#include "fota/fota_version.h"
 
 namespace fota {
 class ICrypto;
@@ -34,23 +34,16 @@ struct fota_pinned_signing_key_t {
  * ICrypto is the only cryptographic dependency. Empty or malformed signatures,
  * missing trust anchors, and malformed downgrade versions are rejected.
  */
-fota_error_t fota_verify_downgrade(
-    const char *current_version,
-    const char *candidate_version,
-    bool allow_same_version);
+fota_error_t fota_verify_downgrade(const char* current_version, const char* candidate_version,
+                                   bool allow_same_version);
 
-fota_error_t fota_verify_manifest(
-    const fota_verification_manifest_t &manifest,
-    const char *current_version,
-    uint32_t max_image_size);
+fota_error_t fota_verify_manifest(const fota_verification_manifest_t& manifest,
+                                  const char* current_version, uint32_t max_image_size);
 
-fota_error_t fota_verify_sha256_hex(
-    fota_byte_span_t computed_digest,
-    const char *expected_sha256_hex);
+fota_error_t fota_verify_sha256_hex(fota_byte_span_t computed_digest,
+                                    const char* expected_sha256_hex);
 
-fota_error_t fota_verify_firmware(
-    ICrypto &crypto,
-    fota_byte_span_t computed_digest,
-    const fota_verification_manifest_t &manifest,
-    const fota_pinned_signing_key_t &trusted_key);
+fota_error_t fota_verify_firmware(ICrypto& crypto, fota_byte_span_t computed_digest,
+                                  const fota_verification_manifest_t& manifest,
+                                  const fota_pinned_signing_key_t& trusted_key);
 } // namespace fota

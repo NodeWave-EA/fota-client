@@ -1,15 +1,15 @@
 #pragma once
 
-#include <stddef.h>
-#include <stdint.h>
-
 #include "fota/fota_error.h"
 #include "fota/fota_types.h"
+
+#include <stddef.h>
+#include <stdint.h>
 
 namespace fota {
 /** @brief Native cryptographic hash and verification contract. */
 class ICrypto {
-public:
+  public:
     virtual ~ICrypto() {}
 
     /** @brief Initializes a SHA-256 streaming context. */
@@ -30,10 +30,8 @@ public:
      * @return ok or signature_invalid/invalid_argument/crypto/not_supported.
      * @threadsafe Adapter-dependent; callers must not mutate public_key/signature during call.
      */
-    virtual fota_error_t verify_signature(fota_byte_span_t digest,
-                                          fota_byte_span_t signature,
-                                          fota_byte_span_t public_key,
-                                          const char *algorithm) = 0;
+    virtual fota_error_t verify_signature(fota_byte_span_t digest, fota_byte_span_t signature,
+                                          fota_byte_span_t public_key, const char* algorithm) = 0;
 
     /**
      * @brief Signs a caller-owned digest with a platform-resident private key.
@@ -46,9 +44,8 @@ public:
      * @pre key_id names a provisioned key owned by the platform.
      * @post No private-key material is copied into core memory.
      */
-    virtual fota_error_t sign_sha256(fota_byte_span_t digest,
-                                     const char *key_id,
+    virtual fota_error_t sign_sha256(fota_byte_span_t digest, const char* key_id,
                                      fota_mutable_span_t signature_out,
-                                     size_t &signature_length) = 0;
+                                     size_t& signature_length) = 0;
 };
 } // namespace fota

@@ -11,17 +11,17 @@ namespace fota {
  * staging is required.
  */
 class Esp8266Storage : public IStorage {
-public:
+  public:
     /** @brief Reports no staged image support. */
-    fota_error_t get_size(const char *name, size_t &size_out) override;
+    fota_error_t get_size(const char* name, size_t& size_out) override;
     /** @brief Reports no staged image support. */
-    fota_error_t open(const char *name, bool append) override;
+    fota_error_t open(const char* name, bool append) override;
     /** @brief Reports no staged image support. */
     fota_error_t write(fota_byte_span_t data) override;
     /** @brief Reports no staged image support. */
     fota_error_t close() override;
     /** @brief Reports no staged image support. */
-    fota_error_t remove(const char *name) override;
+    fota_error_t remove(const char* name) override;
 };
 } // namespace fota
 #endif

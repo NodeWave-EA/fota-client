@@ -1,13 +1,6 @@
 #if defined(ESP_PLATFORM) && !defined(ARDUINO)
 
-#include <cstdio>
-
-#include <esp_log.h>
-#include <esp_system.h>
-#include <driver/uart.h>
-#include <freertos/FreeRTOS.h>
-#include <freertos/queue.h>
-
+#include "../../ExampleSupport.h"
 #include "espidf_clock.h"
 #include "espidf_crypto.h"
 #include "espidf_device.h"
@@ -15,13 +8,19 @@
 #include "espidf_system.h"
 #include "espidf_transport.h"
 #include "espidf_updater.h"
-#include "../../ExampleSupport.h"
+
+#include <cstdio>
+#include <driver/uart.h>
+#include <esp_log.h>
+#include <esp_system.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
 
 namespace {
 const char kTag[] = "fota_manual";
 QueueHandle_t command_queue;
 
-void console_input_task(void *) {
+void console_input_task(void*) {
     ESP_LOGI(kTag, "Enter 'c' then Return to trigger a check.");
     while (true) {
         const int command = std::getchar();
@@ -45,7 +44,7 @@ extern "C" void app_main(void) {
     }
 
     fota::EspIdfDevice device(provision.device_id, provision.hardware_model,
-                             provision.current_version);
+                              provision.current_version);
     fota::EspIdfCrypto crypto;
     fota::EspIdfTransport transport;
     fota::EspIdfUpdater updater;
@@ -68,13 +67,11 @@ extern "C" void app_main(void) {
         return;
     }
 
-    const fota::fota_dependencies_t dependencies = {
-        transport, updater, nullptr, crypto, device, system, clock, logger
-    };
-    fota::FotaClient client(
-        dependencies, fota::fota_config_defaults(),
-        provision.signing_trust, fota_example::kServerUrl,
-        provision.hardware_model, provision.current_version);
+    const fota::fota_dependencies_t dependencies = {transport, updater, nullptr, crypto,
+                                                    device,    system,  clock,   logger};
+    fota::FotaClient client(dependencies, fota::fota_config_defaults(), provision.signing_trust,
+                            fota_example::kServerUrl, provision.hardware_model,
+                            provision.current_version);
     if (client.begin() != fota::fota_error_t::ok) {
         ESP_LOGE(kTag, "FOTA client initialization failed.");
         return;
@@ -89,8 +86,7 @@ extern "C" void app_main(void) {
 
     command_queue = xQueueCreate(2U, sizeof(int));
     if (!command_queue ||
-        xTaskCreate(console_input_task, "fota_console", 3072U, nullptr, 3U,
-                    nullptr) != pdPASS) {
+        xTaskCreate(console_input_task, "fota_console", 3072U, nullptr, 3U, nullptr) != pdPASS) {
         ESP_LOGE(kTag, "Could not start the UART command task.");
         return;
     }
@@ -118,8 +114,7 @@ extern "C" void app_main(void) {
             const fota::fota_error_t tick_result = client.tick();
             const fota::fota_state_t state = client.state();
             if (state != previous_state) {
-                ESP_LOGI(kTag, "State transition: %s",
-                         fota_example::state_name(state));
+                ESP_LOGI(kTag, "State transition: %s", fota_example::state_name(state));
                 previous_state = state;
             }
             if (state == fota::fota_state_t::boot_validation) {
@@ -130,8 +125,7 @@ extern "C" void app_main(void) {
             } else if (state == fota::fota_state_t::completed ||
                        state == fota::fota_state_t::failed ||
                        state == fota::fota_state_t::cancelled) {
-                ESP_LOGI(kTag, "Manual check ended with result %d.",
-                         static_cast<int>(tick_result));
+                ESP_LOGI(kTag, "Manual check ended with result %d.", static_cast<int>(tick_result));
                 active = false;
             }
         }

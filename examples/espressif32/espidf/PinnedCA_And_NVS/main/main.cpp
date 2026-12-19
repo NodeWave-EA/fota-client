@@ -1,8 +1,6 @@
 #if defined(ESP_PLATFORM) && !defined(ARDUINO)
 
-#include <esp_log.h>
-#include <esp_system.h>
-
+#include "../../ExampleSupport.h"
 #include "espidf_clock.h"
 #include "espidf_crypto.h"
 #include "espidf_device.h"
@@ -10,7 +8,9 @@
 #include "espidf_system.h"
 #include "espidf_transport.h"
 #include "espidf_updater.h"
-#include "../../ExampleSupport.h"
+
+#include <esp_log.h>
+#include <esp_system.h>
 
 extern "C" void app_main(void) {
     static const char kTag[] = "fota_nvs";
@@ -31,7 +31,7 @@ extern "C" void app_main(void) {
     }
 
     fota::EspIdfDevice device(provision.device_id, provision.hardware_model,
-                             provision.current_version);
+                              provision.current_version);
     fota::EspIdfCrypto crypto;
     fota::EspIdfTransport transport;
     fota::EspIdfUpdater updater;
@@ -53,16 +53,13 @@ extern "C" void app_main(void) {
         return;
     }
 
-    ESP_LOGI(kTag, "Loaded device %s (%s); signing key ID %s.",
-             provision.device_id, provision.hardware_model,
-             provision.signing_trust.key_id);
-    const fota::fota_dependencies_t dependencies = {
-        transport, updater, nullptr, crypto, device, system, clock, logger
-    };
-    fota::FotaClient client(
-        dependencies, fota::fota_config_defaults(),
-        provision.signing_trust, fota_example::kServerUrl,
-        provision.hardware_model, provision.current_version);
+    ESP_LOGI(kTag, "Loaded device %s (%s); signing key ID %s.", provision.device_id,
+             provision.hardware_model, provision.signing_trust.key_id);
+    const fota::fota_dependencies_t dependencies = {transport, updater, nullptr, crypto,
+                                                    device,    system,  clock,   logger};
+    fota::FotaClient client(dependencies, fota::fota_config_defaults(), provision.signing_trust,
+                            fota_example::kServerUrl, provision.hardware_model,
+                            provision.current_version);
     if (client.begin() != fota::fota_error_t::ok) {
         ESP_LOGE(kTag, "FOTA client initialization failed.");
         return;
@@ -76,13 +73,11 @@ extern "C" void app_main(void) {
 
     fota::fota_state_t previous_state = fota::fota_state_t::idle;
     while (true) {
-        if (fota_example::wifi_is_connected() &&
-            fota_example::wall_clock_is_synchronized()) {
+        if (fota_example::wifi_is_connected() && fota_example::wall_clock_is_synchronized()) {
             const fota::fota_error_t tick_result = client.tick();
             const fota::fota_state_t state = client.state();
             if (state != previous_state) {
-                ESP_LOGI(kTag, "State transition: %s",
-                         fota_example::state_name(state));
+                ESP_LOGI(kTag, "State transition: %s", fota_example::state_name(state));
                 previous_state = state;
             }
             if (state == fota::fota_state_t::boot_validation) {
@@ -91,8 +86,7 @@ extern "C" void app_main(void) {
                 (void)fota_example::stop_wifi();
                 system.reboot();
             } else if (state == fota::fota_state_t::failed) {
-                ESP_LOGE(kTag, "FOTA failed with result %d.",
-                         static_cast<int>(tick_result));
+                ESP_LOGE(kTag, "FOTA failed with result %d.", static_cast<int>(tick_result));
             }
         }
         vTaskDelay(pdMS_TO_TICKS(20U));

@@ -1,9 +1,9 @@
 #pragma once
 
+#include "fota_error.h"
+
 #include <stddef.h>
 #include <stdint.h>
-
-#include "fota_error.h"
 
 #ifndef FOTA_CHUNK_SIZE
 #define FOTA_CHUNK_SIZE 4096
@@ -71,5 +71,5 @@ fota_config_t fota_config_defaults();
  * @post No fields are modified.
  * @threadsafe Reading only; safe for concurrent calls.
  */
-fota_error_t fota_config_validate(const fota_config_t &config);
+fota_error_t fota_config_validate(const fota_config_t& config);
 } // namespace fota

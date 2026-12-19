@@ -10,9 +10,9 @@ namespace fota {
  * Calls are synchronous; reboot and rollback can terminate the current task.
  */
 class EspIdfSystem : public ISystem {
-public:
+  public:
     /** @brief Reports free internal heap bytes. */
-    fota_error_t get_free_memory(size_t &bytes_out) const override;
+    fota_error_t get_free_memory(size_t& bytes_out) const override;
     /** @brief Feeds the current task's watchdog subscription. */
     fota_error_t feed_watchdog() override;
     /** @brief Restarts the device; normally does not return. */

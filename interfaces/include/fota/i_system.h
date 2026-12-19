@@ -1,18 +1,18 @@
 #pragma once
 
+#include "fota/fota_error.h"
+
 #include <stddef.h>
 #include <stdint.h>
-
-#include "fota/fota_error.h"
 
 namespace fota {
 /** @brief Reboot, watchdog, memory, and running-image validation contract. */
 class ISystem {
-public:
+  public:
     virtual ~ISystem() {}
 
     /** @brief Returns free heap/runtime memory in bytes. */
-    virtual fota_error_t get_free_memory(size_t &bytes_out) const = 0;
+    virtual fota_error_t get_free_memory(size_t& bytes_out) const = 0;
 
     /** @brief Feeds a platform watchdog where supported. */
     virtual fota_error_t feed_watchdog() = 0;

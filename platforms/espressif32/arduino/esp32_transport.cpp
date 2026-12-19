@@ -16,8 +16,9 @@ Esp32Transport::~Esp32Transport() {
     (void)close();
 }
 
-fota_error_t Esp32Transport::set_ca_pem(const char *pem) {
-    if (!pem || pem[0] == '\0') return fota_error_t::invalid_argument;
+fota_error_t Esp32Transport::set_ca_pem(const char* pem) {
+    if (!pem || pem[0] == '\0')
+        return fota_error_t::invalid_argument;
     const size_t length = std::strlen(pem);
     if (length + 1U > sizeof(ca_pem_) ||
         std::strstr(pem, "-----BEGIN CERTIFICATE-----") == nullptr) {
@@ -38,12 +39,12 @@ bool Esp32Transport::tls_verification_configured() const {
     return ca_pem_[0] != '\0' || use_builtin_ca_;
 }
 
-fota_error_t Esp32Transport::open(const char *method, const char *url,
-                                  fota_byte_span_t body,
-                                  uint32_t timeout_ms,
-                                  int32_t &status_out) {
-    if (!method || !url || timeout_ms == 0U) return fota_error_t::invalid_argument;
-    if (request_open_) (void)close();
+fota_error_t Esp32Transport::open(const char* method, const char* url, fota_byte_span_t body,
+                                  uint32_t timeout_ms, int32_t& status_out) {
+    if (!method || !url || timeout_ms == 0U)
+        return fota_error_t::invalid_argument;
+    if (request_open_)
+        (void)close();
 
     const bool is_https = std::strncmp(url, "https://", 8U) == 0;
     if (is_https && !tls_verification_configured()) {
@@ -53,7 +54,8 @@ fota_error_t Esp32Transport::open(const char *method, const char *url,
 
     (void)close();
     http_ = new HTTPClient();
-    if (!http_) return fota_error_t::transport;
+    if (!http_)
+        return fota_error_t::transport;
 
     if (is_https) {
         secure_ = new WiFiClientSecure();
@@ -88,15 +90,14 @@ fota_error_t Esp32Transport::open(const char *method, const char *url,
 
     http_->setTimeout(timeout_ms);
     int status = -1;
-    if (std::strcmp(method, "GET") == 0) status = http_->GET();
+    if (std::strcmp(method, "GET") == 0)
+        status = http_->GET();
     else if (std::strcmp(method, "POST") == 0) {
-        status = http_->POST(const_cast<uint8_t *>(body.data),
-                             body.data ? body.length : 0U);
+        status = http_->POST(const_cast<uint8_t*>(body.data), body.data ? body.length : 0U);
     } else if (std::strcmp(method, "HEAD") == 0) {
         (void)close();
         return fota_error_t::not_supported;
-    }
-    else {
+    } else {
         (void)close();
         return fota_error_t::invalid_argument;
     }
@@ -112,22 +113,25 @@ fota_error_t Esp32Transport::open(const char *method, const char *url,
     return fota_error_t::ok;
 }
 
-fota_error_t Esp32Transport::read(fota_mutable_span_t out,
-                                  size_t &bytes_read) {
-    if (!out.data || out.length == 0U) return fota_error_t::invalid_argument;
+fota_error_t Esp32Transport::read(fota_mutable_span_t out, size_t& bytes_read) {
+    if (!out.data || out.length == 0U)
+        return fota_error_t::invalid_argument;
     bytes_read = 0U;
-    if (!request_open_ || !http_) return fota_error_t::invalid_argument;
-    Stream *stream = http_->getStreamPtr();
-    if (!stream) return fota_error_t::transport;
+    if (!request_open_ || !http_)
+        return fota_error_t::invalid_argument;
+    Stream* stream = http_->getStreamPtr();
+    if (!stream)
+        return fota_error_t::transport;
     const size_t available = stream->available();
     if (available == 0U) {
-        if (!http_->connected()) return fota_error_t::transport;
+        if (!http_->connected())
+            return fota_error_t::transport;
         return fota_error_t::timeout;
     }
     const size_t read_size = available < out.length ? available : out.length;
-    const size_t got = stream->readBytes(reinterpret_cast<char *>(out.data),
-                                         read_size);
-    if (got != read_size) return fota_error_t::timeout;
+    const size_t got = stream->readBytes(reinterpret_cast<char*>(out.data), read_size);
+    if (got != read_size)
+        return fota_error_t::timeout;
     bytes_read = got;
     return fota_error_t::ok;
 }

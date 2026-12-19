@@ -2,22 +2,23 @@
 
 #include "espidf_transport.h"
 
+#include <cstring>
 #include <esp_crt_bundle.h>
 #include <esp_err.h>
-#include <cstring>
 #include <limits>
 
 namespace fota {
 EspIdfTransport::EspIdfTransport()
-    : client_(nullptr), ca_pem_{0}, content_remaining_(0U),
-      content_length_known_(false), use_bundle_(false) {}
+    : client_(nullptr), ca_pem_{0}, content_remaining_(0U), content_length_known_(false),
+      use_bundle_(false) {}
 
 EspIdfTransport::~EspIdfTransport() {
     (void)close();
 }
 
-fota_error_t EspIdfTransport::set_ca_pem(const char *pem) {
-    if (!pem || pem[0] == '\0') return fota_error_t::invalid_argument;
+fota_error_t EspIdfTransport::set_ca_pem(const char* pem) {
+    if (!pem || pem[0] == '\0')
+        return fota_error_t::invalid_argument;
     const size_t length = std::strlen(pem);
     if (length + 1U > sizeof(ca_pem_) ||
         std::strstr(pem, "-----BEGIN CERTIFICATE-----") == nullptr) {
@@ -29,8 +30,7 @@ fota_error_t EspIdfTransport::set_ca_pem(const char *pem) {
 }
 
 fota_error_t EspIdfTransport::use_builtin_ca_bundle() {
-#if defined(CONFIG_MBEDTLS_CERTIFICATE_BUNDLE) && \
-    CONFIG_MBEDTLS_CERTIFICATE_BUNDLE
+#if defined(CONFIG_MBEDTLS_CERTIFICATE_BUNDLE) && CONFIG_MBEDTLS_CERTIFICATE_BUNDLE
     ca_pem_[0] = '\0';
     use_bundle_ = true;
     return fota_error_t::ok;
@@ -40,19 +40,17 @@ fota_error_t EspIdfTransport::use_builtin_ca_bundle() {
 }
 
 bool EspIdfTransport::tls_verification_configured() const {
-    if (ca_pem_[0] != '\0') return true;
-#if defined(CONFIG_MBEDTLS_CERTIFICATE_BUNDLE) && \
-    CONFIG_MBEDTLS_CERTIFICATE_BUNDLE
+    if (ca_pem_[0] != '\0')
+        return true;
+#if defined(CONFIG_MBEDTLS_CERTIFICATE_BUNDLE) && CONFIG_MBEDTLS_CERTIFICATE_BUNDLE
     return use_bundle_;
 #else
     return false;
 #endif
 }
 
-fota_error_t EspIdfTransport::open(const char *method, const char *url,
-                                   fota_byte_span_t body,
-                                   uint32_t timeout_ms,
-                                   int32_t &status_out) {
+fota_error_t EspIdfTransport::open(const char* method, const char* url, fota_byte_span_t body,
+                                   uint32_t timeout_ms, int32_t& status_out) {
     status_out = -1;
     if (!method || !url || timeout_ms == 0U ||
         timeout_ms > static_cast<uint32_t>(std::numeric_limits<int>::max()) ||
@@ -61,8 +59,7 @@ fota_error_t EspIdfTransport::open(const char *method, const char *url,
         return fota_error_t::invalid_argument;
     }
     (void)close();
-    if (std::strncmp(url, "https://", 8U) != 0 ||
-        !tls_verification_configured()) {
+    if (std::strncmp(url, "https://", 8U) != 0 || !tls_verification_configured()) {
         return fota_error_t::unauthorized;
     }
 
@@ -88,18 +85,17 @@ fota_error_t EspIdfTransport::open(const char *method, const char *url,
         config.crt_bundle_attach = esp_crt_bundle_attach;
     }
     client_ = esp_http_client_init(&config);
-    if (!client_) return fota_error_t::transport;
+    if (!client_)
+        return fota_error_t::transport;
 
     esp_err_t result = esp_http_client_open(client_, body.length);
     if (result != ESP_OK) {
         (void)close();
-        return result == ESP_ERR_TIMEOUT ? fota_error_t::timeout
-                                         : fota_error_t::transport;
+        return result == ESP_ERR_TIMEOUT ? fota_error_t::timeout : fota_error_t::transport;
     }
     if (body.length > 0U) {
-        const int written = esp_http_client_write(
-            client_, reinterpret_cast<const char *>(body.data),
-            static_cast<int>(body.length));
+        const int written = esp_http_client_write(client_, reinterpret_cast<const char*>(body.data),
+                                                  static_cast<int>(body.length));
         if (written < 0 || static_cast<size_t>(written) != body.length) {
             (void)close();
             return fota_error_t::transport;
@@ -107,16 +103,13 @@ fota_error_t EspIdfTransport::open(const char *method, const char *url,
     }
 
     const int64_t content_length = esp_http_client_fetch_headers(client_);
-    if (content_length >= 0 &&
-        static_cast<uint64_t>(content_length) >
-            static_cast<uint64_t>(std::numeric_limits<size_t>::max())) {
+    if (content_length >= 0 && static_cast<uint64_t>(content_length) >
+                                   static_cast<uint64_t>(std::numeric_limits<size_t>::max())) {
         (void)close();
         return fota_error_t::transport;
     }
     content_length_known_ = content_length >= 0;
-    content_remaining_ = content_length_known_
-                             ? static_cast<size_t>(content_length)
-                             : 0U;
+    content_remaining_ = content_length_known_ ? static_cast<size_t>(content_length) : 0U;
     status_out = esp_http_client_get_status_code(client_);
     if (status_out == 401 || status_out == 403) {
         (void)close();
@@ -129,8 +122,7 @@ fota_error_t EspIdfTransport::open(const char *method, const char *url,
     return fota_error_t::ok;
 }
 
-fota_error_t EspIdfTransport::read(fota_mutable_span_t out,
-                                   size_t &bytes_read) {
+fota_error_t EspIdfTransport::read(fota_mutable_span_t out, size_t& bytes_read) {
     bytes_read = 0U;
     if (!client_ || !out.data || out.length == 0U ||
         out.length > static_cast<size_t>(std::numeric_limits<int>::max())) {
@@ -140,20 +132,23 @@ fota_error_t EspIdfTransport::read(fota_mutable_span_t out,
     if (content_length_known_ && content_remaining_ < target) {
         target = content_remaining_;
     }
-    if (target == 0U) return fota_error_t::timeout;
+    if (target == 0U)
+        return fota_error_t::timeout;
 
     while (bytes_read < target) {
         const size_t request_size = target - bytes_read;
-        const int received = esp_http_client_read(
-            client_, reinterpret_cast<char *>(out.data + bytes_read),
-            static_cast<int>(request_size));
+        const int received =
+            esp_http_client_read(client_, reinterpret_cast<char*>(out.data + bytes_read),
+                                 static_cast<int>(request_size));
         if (received < 0) {
             bytes_read = 0U;
             return fota_error_t::transport;
         }
         if (received == 0) {
-            if (content_length_known_ && content_remaining_ == 0U) break;
-            if (bytes_read == 0U) return fota_error_t::timeout;
+            if (content_length_known_ && content_remaining_ == 0U)
+                break;
+            if (bytes_read == 0U)
+                return fota_error_t::timeout;
             break;
         }
         const size_t count = static_cast<size_t>(received);
@@ -164,7 +159,8 @@ fota_error_t EspIdfTransport::read(fota_mutable_span_t out,
                 return fota_error_t::transport;
             }
             content_remaining_ -= count;
-            if (content_remaining_ == 0U) break;
+            if (content_remaining_ == 0U)
+                break;
         }
     }
     return bytes_read > 0U ? fota_error_t::ok : fota_error_t::timeout;

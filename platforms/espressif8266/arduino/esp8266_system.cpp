@@ -5,7 +5,7 @@
 #include <Arduino.h>
 
 namespace fota {
-fota_error_t Esp8266System::get_free_memory(size_t &bytes_out) const {
+fota_error_t Esp8266System::get_free_memory(size_t& bytes_out) const {
     bytes_out = ESP.getFreeHeap();
     return fota_error_t::ok;
 }

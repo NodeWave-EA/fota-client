@@ -1,9 +1,9 @@
 #if defined(ESP32) && defined(ARDUINO)
 
+#include "esp32_fota_client.h"
+
 #include <Arduino.h>
 #include <WiFi.h>
-
-#include "esp32_fota_client.h"
 
 static const char k_server_url[] = "https://secure-iot-fota-platform.onrender.com";
 static const char k_hardware_model[] = "esp32dev";
@@ -12,16 +12,9 @@ static const char k_pinned_key_id[] = "";
 static const char k_pinned_algorithm[] = "ECDSA_P256";
 static const char k_public_key_pem[] = "";
 
-static fota::Esp32FotaClient fota_client(
-    k_server_url,
-    k_hardware_model,
-    k_current_version,
-    k_pinned_key_id,
-    k_pinned_algorithm,
-    k_public_key_pem,
-    nullptr,
-    true,
-    false);
+static fota::Esp32FotaClient fota_client(k_server_url, k_hardware_model, k_current_version,
+                                         k_pinned_key_id, k_pinned_algorithm, k_public_key_pem,
+                                         nullptr, true, false);
 
 void setup() {
     Serial.begin(115200);

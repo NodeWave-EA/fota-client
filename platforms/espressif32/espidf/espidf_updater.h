@@ -14,7 +14,7 @@ namespace fota {
  * instance is not thread-safe.
  */
 class EspIdfUpdater : public IUpdater {
-public:
+  public:
     /** @brief Creates an idle updater with no selected target partition. */
     EspIdfUpdater();
     /** @brief Aborts an unfinished OTA write. */
@@ -25,7 +25,7 @@ public:
     /** @brief Begins writing an image that fits the next OTA partition. */
     fota_error_t begin(size_t image_size) override;
     /** @brief Writes bytes and reports the exact successful count. */
-    fota_error_t write(fota_byte_span_t data, size_t &written) override;
+    fota_error_t write(fota_byte_span_t data, size_t& written) override;
     /** @brief Finalizes only after exactly the declared number of bytes arrived. */
     fota_error_t finalize() override;
     /** @brief Selects the finalized target for boot; does not reboot. */
@@ -37,9 +37,9 @@ public:
     /** @brief Marks the running image invalid and requests rollback/reboot. */
     fota_error_t reject_and_rollback() override;
 
-private:
+  private:
     esp_ota_handle_t handle_;
-    const esp_partition_t *target_;
+    const esp_partition_t* target_;
     size_t written_;
     size_t total_;
     bool writing_;

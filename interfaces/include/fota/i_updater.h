@@ -1,14 +1,14 @@
 #pragma once
 
-#include <stddef.h>
-
 #include "fota/fota_error.h"
 #include "fota/fota_types.h"
+
+#include <stddef.h>
 
 namespace fota {
 /** @brief Flash/partition update contract; platform-specific details stay hidden. */
 class IUpdater {
-public:
+  public:
     virtual ~IUpdater() {}
 
     /** @brief Checks that the target has capacity for @p image_size. */
@@ -17,8 +17,9 @@ public:
     /** @brief Erases/prepares the update target. @pre image_size is nonzero. */
     virtual fota_error_t begin(size_t image_size) = 0;
 
-    /** @brief Writes exactly the supplied image bytes. @post written is incremented only on success. */
-    virtual fota_error_t write(fota_byte_span_t data, size_t &written) = 0;
+    /** @brief Writes exactly the supplied image bytes. @post written is incremented only on
+     * success. */
+    virtual fota_error_t write(fota_byte_span_t data, size_t& written) = 0;
 
     /** @brief Validates and commits the prepared image without rebooting. */
     virtual fota_error_t finalize() = 0;

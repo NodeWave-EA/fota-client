@@ -20,17 +20,12 @@ namespace fota {
  * before use. Storage and image rollback confirmation are unsupported.
  */
 class Esp8266FotaClient {
-public:
+  public:
     /** @brief Configures the client with borrowed strings copied where required. */
-    Esp8266FotaClient(const char *server_url,
-                      const char *hardware_model,
-                      const char *current_version,
-                      const char *pinned_key_id,
-                      const char *pinned_algorithm,
-                      const char *pinned_public_key_pem,
-                      const char *ca_pem,
-                      const char *auth_credential,
-                      bool uses_api_key,
+    Esp8266FotaClient(const char* server_url, const char* hardware_model,
+                      const char* current_version, const char* pinned_key_id,
+                      const char* pinned_algorithm, const char* pinned_public_key_pem,
+                      const char* ca_pem, const char* auth_credential, bool uses_api_key,
                       bool enable_storage);
 
     /** @brief Starts the client only when TLS verification is configured. */
@@ -42,11 +37,15 @@ public:
     /** @brief Confirms the running image where the platform supports it. */
     fota_error_t confirm_healthy();
     /** @brief Returns the current client state. */
-    fota_state_t state() const { return client_.state(); }
+    fota_state_t state() const {
+        return client_.state();
+    }
     /** @brief Returns the last client error. */
-    fota_error_t last_error() const { return client_.last_error(); }
+    fota_error_t last_error() const {
+        return client_.last_error();
+    }
 
-private:
+  private:
     Esp8266Transport transport_;
     Esp8266Updater updater_;
     Esp8266Storage storage_;

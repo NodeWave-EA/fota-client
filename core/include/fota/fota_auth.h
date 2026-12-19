@@ -1,11 +1,11 @@
 #pragma once
 
-#include <stddef.h>
-#include <stdint.h>
-
 #include "fota/fota_error.h"
 #include "fota/fota_identity.h"
 #include "fota/fota_types.h"
+
+#include <stddef.h>
+#include <stdint.h>
 
 namespace fota {
 class IDevice;
@@ -32,8 +32,8 @@ struct fota_auth_response_t {
  * @pre out is non-null and out_size is nonzero.
  * @post out is modified only on success.
  */
-fota_error_t fota_auth_build_request(const fota_auth_request_t &request,
-                                     char *out, size_t out_size);
+fota_error_t fota_auth_build_request(const fota_auth_request_t& request, char* out,
+                                     size_t out_size);
 
 /**
  * @brief Parses the fixed fields returned by POST /api/v1/devices/authenticate.
@@ -44,7 +44,7 @@ fota_error_t fota_auth_build_request(const fota_auth_request_t &request,
  * @param json Null-terminated response body; borrowed.
  * @param out Caller-owned parsed response.
  */
-fota_error_t fota_auth_parse_response(const char *json, fota_auth_response_t &out);
+fota_error_t fota_auth_parse_response(const char* json, fota_auth_response_t& out);
 
 /**
  * @brief Resolves an authorization header for the selected credential mode.
@@ -56,8 +56,7 @@ fota_error_t fota_auth_parse_response(const char *json, fota_auth_response_t &ou
  * @param out Caller-owned fixed-size header buffer.
  * @param out_size Available output bytes.
  */
-fota_error_t fota_auth_resolve_header(const IDevice &device,
-                                      char *out, size_t out_size);
+fota_error_t fota_auth_resolve_header(const IDevice& device, char* out, size_t out_size);
 
 /**
  * @brief Pins or rejects an auto-fetched signing public key by key ID.
@@ -65,8 +64,7 @@ fota_error_t fota_auth_resolve_header(const IDevice &device,
  * When no trusted key ID is configured, auto-fetch is rejected. A fetched
  * key ID must exactly match the provisioned trust anchor.
  */
-fota_error_t fota_auth_validate_signing_key(
-    const fota_signing_trust_t &trusted,
-    const char *fetched_key_id,
-    const char *fetched_algorithm);
+fota_error_t fota_auth_validate_signing_key(const fota_signing_trust_t& trusted,
+                                            const char* fetched_key_id,
+                                            const char* fetched_algorithm);
 } // namespace fota

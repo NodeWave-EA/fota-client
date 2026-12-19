@@ -16,23 +16,20 @@ Esp32System::Esp32System() : watchdog_added_(false) {
         .idle_core_mask = 0,
         .trigger_panic = false,
     };
-    if (esp_task_wdt_reconfigure(&config) == ESP_OK &&
-        esp_task_wdt_add(nullptr) == ESP_OK) {
+    if (esp_task_wdt_reconfigure(&config) == ESP_OK && esp_task_wdt_add(nullptr) == ESP_OK) {
         watchdog_added_ = true;
     }
 }
 
-fota_error_t Esp32System::get_free_memory(size_t &bytes_out) const {
-    bytes_out = static_cast<size_t>(
-        heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+fota_error_t Esp32System::get_free_memory(size_t& bytes_out) const {
+    bytes_out = static_cast<size_t>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     return fota_error_t::ok;
 }
 
 fota_error_t Esp32System::feed_watchdog() {
-    if (!watchdog_added_) return fota_error_t::not_supported;
-    return esp_task_wdt_reset() == ESP_OK
-               ? fota_error_t::ok
-               : fota_error_t::timeout;
+    if (!watchdog_added_)
+        return fota_error_t::not_supported;
+    return esp_task_wdt_reset() == ESP_OK ? fota_error_t::ok : fota_error_t::timeout;
 }
 
 fota_error_t Esp32System::reboot() {
@@ -41,9 +38,8 @@ fota_error_t Esp32System::reboot() {
 }
 
 fota_error_t Esp32System::mark_running_image_valid() {
-    return esp_ota_mark_app_valid_cancel_rollback() == ESP_OK
-               ? fota_error_t::ok
-               : fota_error_t::rollback;
+    return esp_ota_mark_app_valid_cancel_rollback() == ESP_OK ? fota_error_t::ok
+                                                              : fota_error_t::rollback;
 }
 
 fota_error_t Esp32System::mark_running_image_invalid() {

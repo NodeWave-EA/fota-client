@@ -2,33 +2,32 @@
 
 namespace fota {
 fota_config_t fota_config_defaults() {
-    fota_config_t config = {
-        FOTA_CHUNK_SIZE,
-        FOTA_MAX_IMAGE_SIZE,
-        FOTA_HTTP_TIMEOUT_MS,
-        FOTA_DOWNLOAD_TIMEOUT_MS,
-        FOTA_CHECK_INTERVAL_MS,
-        FOTA_RETRY_COUNT,
+    fota_config_t config = {FOTA_CHUNK_SIZE,
+                            FOTA_MAX_IMAGE_SIZE,
+                            FOTA_HTTP_TIMEOUT_MS,
+                            FOTA_DOWNLOAD_TIMEOUT_MS,
+                            FOTA_CHECK_INTERVAL_MS,
+                            FOTA_RETRY_COUNT,
 #if FOTA_REQUIRE_SIGNATURE
-        true,
+                            true,
 #else
-        false,
+                            false,
 #endif
 #if FOTA_ENABLE_STAGING
-        true,
+                            true,
 #else
-        false,
+                            false,
 #endif
 #if FOTA_ENABLE_ROLLBACK
-        true
+                            true
 #else
-        false
+                            false
 #endif
     };
     return config;
 }
 
-fota_error_t fota_config_validate(const fota_config_t &config) {
+fota_error_t fota_config_validate(const fota_config_t& config) {
     if (config.chunk_size == 0 || (config.chunk_size & (config.chunk_size - 1U)) != 0U) {
         return fota_error_t::invalid_config;
     }

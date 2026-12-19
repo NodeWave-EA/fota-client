@@ -1,4 +1,3 @@
-#include "fota/fota_client.h"
 #include "espidf_clock.h"
 #include "espidf_crypto.h"
 #include "espidf_device.h"
@@ -6,6 +5,7 @@
 #include "espidf_system.h"
 #include "espidf_transport.h"
 #include "espidf_updater.h"
+#include "fota/fota_client.h"
 
 #include <esp_err.h>
 #include <esp_log.h>
@@ -14,8 +14,7 @@
 extern "C" void app_main(void) {
     const esp_err_t nvs_result = nvs_flash_init();
     if (nvs_result != ESP_OK) {
-        ESP_LOGE("fota_example", "NVS initialization failed: %s",
-                 esp_err_to_name(nvs_result));
+        ESP_LOGE("fota_example", "NVS initialization failed: %s", esp_err_to_name(nvs_result));
         return;
     }
 
@@ -34,9 +33,8 @@ extern "C" void app_main(void) {
     }
 
     fota::fota_pinned_signing_key_t trust = {{0}, {0}, {0}};
-    fota::fota_dependencies_t dependencies = {
-        transport, updater, nullptr, crypto, device, system, clock, logger
-    };
+    fota::fota_dependencies_t dependencies = {transport, updater, nullptr, crypto,
+                                              device,    system,  clock,   logger};
     fota::FotaClient client(dependencies, fota::fota_config_defaults(), trust,
                             "https://example.invalid", "ESP32-S3", "1.0.0");
     if (client.begin() != fota::fota_error_t::ok) {
@@ -44,6 +42,7 @@ extern "C" void app_main(void) {
                          "FOTA client initialization failed");
         return;
     }
-    (void)logger.log(fota::fota_log_level_t::info, "fota_example",
-                     "ESP-IDF adapters initialized; provision credentials and signing trust before updates");
+    (void)logger.log(
+        fota::fota_log_level_t::info, "fota_example",
+        "ESP-IDF adapters initialized; provision credentials and signing trust before updates");
 }

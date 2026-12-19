@@ -11,11 +11,9 @@ namespace fota {
  * Calls are synchronous; input pointers are borrowed and never retained.
  */
 class EspIdfLogger : public ILogger {
-public:
+  public:
     /** @brief Emits a fixed marker without logging caller-provided strings. */
-    fota_error_t log(fota_log_level_t level,
-                     const char *tag,
-                     const char *message) override;
+    fota_error_t log(fota_log_level_t level, const char* tag, const char* message) override;
 };
 } // namespace fota
 #endif

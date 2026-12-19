@@ -1,10 +1,10 @@
 #if defined(ESP8266) && defined(ARDUINO)
 
+#include "esp8266_fota_client.h"
+
 #include <Arduino.h>
 #include <ESP8266WiFi.h>
 #include <time.h>
-
-#include "esp8266_fota_client.h"
 
 namespace {
 const char kServerUrl[] = "https://fota.example.invalid";
@@ -16,9 +16,9 @@ const char kPublicKeyPem[] = "";
 const char kCaPem[] = "";
 const char kAuthCredential[] = "";
 
-fota::Esp8266FotaClient client(
-    kServerUrl, kHardwareModel, kCurrentVersion, kPublicKeyId,
-    kSignatureAlgorithm, kPublicKeyPem, kCaPem, kAuthCredential, true, false);
+fota::Esp8266FotaClient client(kServerUrl, kHardwareModel, kCurrentVersion, kPublicKeyId,
+                               kSignatureAlgorithm, kPublicKeyPem, kCaPem, kAuthCredential, true,
+                               false);
 
 bool update_active = false;
 fota::fota_state_t previous_state = fota::fota_state_t::idle;
@@ -27,9 +27,9 @@ bool clock_is_synchronized() {
     return time(nullptr) >= 1700000000;
 }
 
-void log_heap(const char *phase) {
-    Serial.printf("[%s] free heap=%u B, max free block=%u B\n", phase,
-                  ESP.getFreeHeap(), ESP.getMaxFreeBlockSize());
+void log_heap(const char* phase) {
+    Serial.printf("[%s] free heap=%u B, max free block=%u B\n", phase, ESP.getFreeHeap(),
+                  ESP.getMaxFreeBlockSize());
 }
 
 bool opens_https_connection(fota::fota_state_t state) {
@@ -62,7 +62,8 @@ void service_serial() {
     while (Serial.available() > 0) {
         const char command = static_cast<char>(Serial.read());
         if (command == 'c' || command == 'C') {
-            if (!update_active) start_manual_check();
+            if (!update_active)
+                start_manual_check();
         } else if (command == '?') {
             Serial.println("Send 'c' to start one FOTA check.");
         }
@@ -70,8 +71,7 @@ void service_serial() {
 }
 
 void service_fota() {
-    if (!update_active || WiFi.status() != WL_CONNECTED ||
-        !clock_is_synchronized()) {
+    if (!update_active || WiFi.status() != WL_CONNECTED || !clock_is_synchronized()) {
         return;
     }
 
@@ -97,20 +97,18 @@ void service_fota() {
 
     const fota::fota_error_t result = client.tick();
 
-    if (may_open_https) log_heap("after synchronous BearSSL HTTPS request");
-    if (result != fota::fota_error_t::ok &&
-        result != fota::fota_error_t::no_update) {
+    if (may_open_https)
+        log_heap("after synchronous BearSSL HTTPS request");
+    if (result != fota::fota_error_t::ok && result != fota::fota_error_t::no_update) {
         Serial.printf("FOTA tick failed: %d\n", static_cast<int>(result));
     }
 
     const fota::fota_state_t next_state = client.state();
-    if (next_state == fota::fota_state_t::completed ||
-        next_state == fota::fota_state_t::failed ||
+    if (next_state == fota::fota_state_t::completed || next_state == fota::fota_state_t::failed ||
         next_state == fota::fota_state_t::cancelled) {
         log_heap("after FOTA operation");
         Serial.printf("FOTA operation ended in state %u (error %d).\n",
-                      static_cast<unsigned>(next_state),
-                      static_cast<int>(client.last_error()));
+                      static_cast<unsigned>(next_state), static_cast<int>(client.last_error()));
         update_active = false;
         previous_state = next_state;
     }

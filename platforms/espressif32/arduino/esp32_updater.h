@@ -12,22 +12,22 @@ namespace fota {
  * activate() selects the boot partition; confirm/reject control rollback state.
  */
 class Esp32Updater : public IUpdater {
-public:
+  public:
     Esp32Updater();
     ~Esp32Updater() override;
 
     fota_error_t check_capacity(size_t image_size) override;
     fota_error_t begin(size_t image_size) override;
-    fota_error_t write(fota_byte_span_t data, size_t &written) override;
+    fota_error_t write(fota_byte_span_t data, size_t& written) override;
     fota_error_t finalize() override;
     fota_error_t activate() override;
     fota_error_t abort() override;
     fota_error_t confirm_healthy() override;
     fota_error_t reject_and_rollback() override;
 
-private:
+  private:
     esp_ota_handle_t handle_;
-    const esp_partition_t *target_;
+    const esp_partition_t* target_;
     size_t written_;
     size_t total_;
     bool writing_;

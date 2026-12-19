@@ -1,10 +1,10 @@
 #pragma once
 
-#include <stddef.h>
-#include <stdint.h>
-
 #include "fota/fota_error.h"
 #include "fota/fota_types.h"
+
+#include <stddef.h>
+#include <stdint.h>
 
 namespace fota {
 class ITransport;
@@ -33,11 +33,8 @@ struct fota_http_response_t {
  * @return ok, invalid_argument, or not_supported.
  * @post out is unchanged on failure.
  */
-fota_error_t fota_transport_parse_url(const char *url,
-                                      char *host, size_t host_size,
-                                      char *path, size_t path_size,
-                                      uint16_t &port,
-                                      bool &is_https);
+fota_error_t fota_transport_parse_url(const char* url, char* host, size_t host_size, char* path,
+                                      size_t path_size, uint16_t& port, bool& is_https);
 
 /**
  * @brief Builds and validates a GET/POST request.
@@ -46,10 +43,8 @@ fota_error_t fota_transport_parse_url(const char *url,
  * retained by core. Unsupported methods, malformed URLs, or missing HTTPS
  * trust configuration are rejected before open().
  */
-fota_error_t fota_transport_build_request(
-    ITransport &transport,
-    fota_http_request_t &request,
-    char *wire, size_t wire_size);
+fota_error_t fota_transport_build_request(ITransport& transport, fota_http_request_t& request,
+                                          char* wire, size_t wire_size);
 
 /**
  * @brief Performs a bounded response-body read.
@@ -58,22 +53,17 @@ fota_error_t fota_transport_build_request(
  * close() is called and a typed error is returned. Firmware payloads must use
  * chunk-sized reads and never call this with an image-sized output buffer.
  */
-fota_error_t fota_transport_read_response(
-    ITransport &transport,
-    fota_mutable_span_t out,
-    fota_http_response_t &response,
-    size_t &bytes_read);
+fota_error_t fota_transport_read_response(ITransport& transport, fota_mutable_span_t out,
+                                          fota_http_response_t& response, size_t& bytes_read);
 
 /**
  * @brief Validates response status and metadata before callers consume it.
  * @return unauthorized for 401/403, timeout for configured timeout state,
  * transport for malformed/empty status, or ok for 2xx.
  */
-fota_error_t fota_transport_validate_status(const fota_http_response_t &response);
+fota_error_t fota_transport_validate_status(const fota_http_response_t& response);
 
 /** @brief Parses CRLF status/header data into bounded response metadata. */
-fota_error_t fota_transport_parse_headers(
-    const char *headers,
-    size_t headers_length,
-    fota_http_response_t &response);
+fota_error_t fota_transport_parse_headers(const char* headers, size_t headers_length,
+                                          fota_http_response_t& response);
 } // namespace fota

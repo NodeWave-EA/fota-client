@@ -4,9 +4,9 @@
 #include "fota/fota_error.h"
 #include "fota/fota_identity.h"
 #include "fota/fota_state.h"
+#include "fota/fota_transport.h"
 #include "fota/fota_update.h"
 #include "fota/fota_verify.h"
-#include "fota/fota_transport.h"
 
 namespace fota {
 class ITransport;
@@ -20,14 +20,14 @@ class ILogger;
 
 /** @brief Fixed-size non-owning dependency bundle for FotaClient. */
 struct fota_dependencies_t {
-    ITransport &transport;
-    IUpdater &updater;
-    IStorage *storage;
-    ICrypto &crypto;
-    IDevice &device;
-    ISystem &system;
-    IClock &clock;
-    ILogger &logger;
+    ITransport& transport;
+    IUpdater& updater;
+    IStorage* storage;
+    ICrypto& crypto;
+    IDevice& device;
+    ISystem& system;
+    IClock& clock;
+    ILogger& logger;
 };
 
 /** @brief Fixed-size OTA manifest used by the portable client. */
@@ -54,28 +54,29 @@ struct fota_client_manifest_t {
  * fixed-size storage. Core never owns or allocates platform resources.
  */
 class FotaClient {
-public:
-    FotaClient(fota_dependencies_t dependencies,
-               fota_config_t config,
-               fota_pinned_signing_key_t trust,
-               const char *server_url,
-               const char *hardware_model,
-               const char *current_version);
+  public:
+    FotaClient(fota_dependencies_t dependencies, fota_config_t config,
+               fota_pinned_signing_key_t trust, const char* server_url, const char* hardware_model,
+               const char* current_version);
 
     fota_error_t begin();
     fota_error_t tick();
     fota_error_t cancel();
     fota_error_t confirm_healthy();
 
-    fota_state_t state() const { return state_; }
-    fota_error_t last_error() const { return last_error_; }
+    fota_state_t state() const {
+        return state_;
+    }
+    fota_error_t last_error() const {
+        return last_error_;
+    }
 
-private:
+  private:
     fota_error_t check_update();
     fota_error_t open_download();
     fota_error_t download_chunk();
     fota_error_t verify_and_commit();
-    fota_error_t report_progress(const char *status);
+    fota_error_t report_progress(const char* status);
 
     fota_dependencies_t dependencies_;
     fota_config_t config_;

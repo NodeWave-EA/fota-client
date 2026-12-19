@@ -6,13 +6,13 @@
 namespace fota {
 /** @brief Borrowed read-only byte view; the caller retains ownership. */
 struct fota_byte_span_t {
-    const uint8_t *data;
+    const uint8_t* data;
     size_t length;
 };
 
 /** @brief Caller-provided mutable byte view; the caller retains ownership. */
 struct fota_mutable_span_t {
-    uint8_t *data;
+    uint8_t* data;
     size_t length;
 };
 

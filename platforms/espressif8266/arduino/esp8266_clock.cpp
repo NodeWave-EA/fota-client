@@ -6,8 +6,7 @@
 #include <time.h>
 
 namespace fota {
-Esp8266Clock::Esp8266Clock()
-    : last_millis_(millis()), elapsed_epochs_(0U) {}
+Esp8266Clock::Esp8266Clock() : last_millis_(millis()), elapsed_epochs_(0U) {}
 
 uint64_t Esp8266Clock::now_ms() const {
     const uint32_t current_millis = millis();
@@ -18,7 +17,7 @@ uint64_t Esp8266Clock::now_ms() const {
     return elapsed_epochs_ + current_millis;
 }
 
-fota_error_t Esp8266Clock::wall_time_seconds(uint64_t &out) const {
+fota_error_t Esp8266Clock::wall_time_seconds(uint64_t& out) const {
     const time_t current_time = time(nullptr);
     if (current_time < static_cast<time_t>(1609459200)) {
         return fota_error_t::not_supported;

@@ -20,25 +20,24 @@ namespace fota {
  * IStorage is optional; pass enable_storage false for streaming-only devices.
  */
 class Esp32FotaClient {
-public:
-    Esp32FotaClient(const char *server_url,
-                    const char *hardware_model,
-                    const char *current_version,
-                    const char *pinned_key_id,
-                    const char *pinned_algorithm,
-                    const char *pinned_public_key_pem,
-                    const char *ca_pem,
-                    bool use_public_ca_bundle,
-                    bool enable_storage);
+  public:
+    Esp32FotaClient(const char* server_url, const char* hardware_model, const char* current_version,
+                    const char* pinned_key_id, const char* pinned_algorithm,
+                    const char* pinned_public_key_pem, const char* ca_pem,
+                    bool use_public_ca_bundle, bool enable_storage);
 
     fota_error_t begin();
     fota_error_t tick();
     fota_error_t cancel();
     fota_error_t confirm_healthy();
-    fota_state_t state() const { return client_.state(); }
-    fota_error_t last_error() const { return client_.last_error(); }
+    fota_state_t state() const {
+        return client_.state();
+    }
+    fota_error_t last_error() const {
+        return client_.last_error();
+    }
 
-private:
+  private:
     Esp32Transport transport_;
     Esp32Updater updater_;
     Esp32Storage storage_;

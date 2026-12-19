@@ -1,8 +1,6 @@
 #if defined(ESP32) && defined(ARDUINO)
 
-#include <Arduino.h>
-#include <WiFi.h>
-
+#include "../ExampleSupport.h"
 #include "esp32_clock.h"
 #include "esp32_crypto.h"
 #include "esp32_device.h"
@@ -11,7 +9,9 @@
 #include "esp32_system.h"
 #include "esp32_transport.h"
 #include "esp32_updater.h"
-#include "../ExampleSupport.h"
+
+#include <Arduino.h>
+#include <WiFi.h>
 
 static fota::Esp32Transport transport;
 static fota::Esp32Updater updater;
@@ -23,15 +23,15 @@ static fota::Esp32Clock clock_adapter;
 static fota::Esp32Logger logger;
 static fota::fota_config_t config = fota::fota_config_defaults();
 
-static fota::FotaClient &client() {
+static fota::FotaClient& client() {
     static fota::fota_pinned_signing_key_t trust = {};
     static const bool trust_loaded = fota_example::load_signing_trust(trust);
     (void)trust_loaded;
-    static fota::FotaClient instance(
-        fota::fota_dependencies_t{transport, updater, nullptr, crypto, device,
-                                  system_adapter, clock_adapter, logger},
-        config, trust, fota_example::kServerUrl, fota_example::kHardwareModel,
-        fota_example::kCurrentVersion);
+    static fota::FotaClient instance(fota::fota_dependencies_t{transport, updater, nullptr, crypto,
+                                                               device, system_adapter,
+                                                               clock_adapter, logger},
+                                     config, trust, fota_example::kServerUrl,
+                                     fota_example::kHardwareModel, fota_example::kCurrentVersion);
     return instance;
 }
 
@@ -44,8 +44,7 @@ void setup() {
     WiFi.begin();
     const fota::fota_error_t tls_result = transport.use_builtin_ca_bundle();
     if (tls_result != fota::fota_error_t::ok) {
-        Serial.printf("TLS trust setup failed (%d).\n",
-                      static_cast<int>(tls_result));
+        Serial.printf("TLS trust setup failed (%d).\n", static_cast<int>(tls_result));
         return;
     }
     fota::fota_pinned_signing_key_t trust = {};
@@ -58,7 +57,8 @@ void setup() {
 void loop() {
     while (Serial.available() > 0) {
         const char command = static_cast<char>(Serial.read());
-        if (command != 'c' && command != 'C') continue;
+        if (command != 'c' && command != 'C')
+            continue;
         if (check_running) {
             Serial.println("A check is already running.");
         } else if (WiFi.status() != WL_CONNECTED) {
@@ -66,8 +66,7 @@ void loop() {
         } else {
             const fota::fota_error_t result = client().begin();
             if (result != fota::fota_error_t::ok) {
-                Serial.printf("FOTA begin failed (%d).\n",
-                              static_cast<int>(result));
+                Serial.printf("FOTA begin failed (%d).\n", static_cast<int>(result));
             } else {
                 check_running = true;
                 previous_state = fota::fota_state_t::idle;
@@ -76,15 +75,15 @@ void loop() {
         }
     }
 
-    if (!check_running) return;
+    if (!check_running)
+        return;
     const fota::fota_error_t result = client().tick();
     const fota::fota_state_t current = client().state();
     if (current != previous_state) {
         Serial.printf("State: %s\n", fota_example::state_name(current));
         previous_state = current;
     }
-    if (current == fota::fota_state_t::completed ||
-        current == fota::fota_state_t::failed ||
+    if (current == fota::fota_state_t::completed || current == fota::fota_state_t::failed ||
         current == fota::fota_state_t::cancelled) {
         Serial.printf("Check ended (%d).\n", static_cast<int>(result));
         check_running = false;

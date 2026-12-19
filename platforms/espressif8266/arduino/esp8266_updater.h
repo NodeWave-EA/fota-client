@@ -11,7 +11,7 @@ namespace fota {
  * native post-boot health confirmation.
  */
 class Esp8266Updater : public IUpdater {
-public:
+  public:
     /** @brief Starts idle with no update target prepared. */
     Esp8266Updater();
 
@@ -20,7 +20,7 @@ public:
     /** @brief Prepares the ESP8266 Update target. */
     fota_error_t begin(size_t image_size) override;
     /** @brief Writes bytes and rejects partial native writes. */
-    fota_error_t write(fota_byte_span_t data, size_t &written) override;
+    fota_error_t write(fota_byte_span_t data, size_t& written) override;
     /** @brief Validates and commits through Update.end(), arming eboot swap. */
     fota_error_t finalize() override;
     /** @brief Confirms the eboot swap is armed after successful finalization. */
@@ -32,7 +32,7 @@ public:
     /** @brief Reports not_supported; ESP8266 eboot has no rollback API. */
     fota_error_t reject_and_rollback() override;
 
-private:
+  private:
     /** @brief Discards Update state without writing an eboot activation command. */
     bool abort_native();
 

@@ -1,19 +1,12 @@
 #pragma once
 
-#include <stdint.h>
-
 #include "fota/fota_error.h"
+
+#include <stdint.h>
 
 namespace fota {
 /** @brief Compile-time filterable log severity. */
-enum class fota_log_level_t : uint8_t {
-    error,
-    warn,
-    info,
-    debug,
-    verbose,
-    disabled
-};
+enum class fota_log_level_t : uint8_t { error, warn, info, debug, verbose, disabled };
 
 /**
  * @brief Optional logging sink.
@@ -22,11 +15,10 @@ enum class fota_log_level_t : uint8_t {
  * must return quickly; the core must remain functional if logging fails.
  */
 class ILogger {
-public:
+  public:
     virtual ~ILogger() {}
 
     /** @brief Emits a preformatted, null-terminated message. @param tag Borrowed. */
-    virtual fota_error_t log(fota_log_level_t level, const char *tag,
-                             const char *message) = 0;
+    virtual fota_error_t log(fota_log_level_t level, const char* tag, const char* message) = 0;
 };
 } // namespace fota
