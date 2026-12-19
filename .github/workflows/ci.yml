@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-format:
+    name: Lint, metadata, and changed-source format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - run: sudo apt-get update && sudo apt-get install --yes clang-format
+      - run: python -m pip install --disable-pip-version-check pyyaml platformio
+      - name: Validate package manifests and workflow YAML
+        run: python scripts/validate-manifests.py
+      - name: Check formatting on changed C/C++ sources
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        run: scripts/check-format.sh --changed
+      - name: Pack package without leaving repository artifacts
+        run: pio pkg pack . --output "${RUNNER_TEMP}/fota-client-ci.tar.gz"
+
+  host-tests:
+    name: Host unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure and build
+        run: cmake -S . -B "${RUNNER_TEMP}/fota-client-build" && cmake --build "${RUNNER_TEMP}/fota-client-build" --parallel
+      - name: Run CTest
+        run: ctest --test-dir "${RUNNER_TEMP}/fota-client-build" --output-on-failure
+
+  platformio-build:
+    name: PlatformIO ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ESP32-S3 Arduino
+            directory: examples/espressif32/arduino/Basic
+            environment: esp32s3
+          - name: ESP8266 Arduino
+            directory: examples/espressif8266/arduino/Basic
+            environment: esp8266
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - run: python -m pip install --disable-pip-version-check platformio
+      - name: Build example
+        run: pio run -d "${{ matrix.directory }}" -e "${{ matrix.environment }}"
+
+  esp-idf-build:
+    name: ESP-IDF ESP32-S3 Basic
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v6.1.1
+          target: esp32s3
+          path: examples/espressif32/espidf/Basic
+          command: idf.py build

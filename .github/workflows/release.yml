@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Verify, package, and publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - run: python -m pip install --disable-pip-version-check pyyaml platformio
+      - name: Validate manifests and release tag
+        run: python scripts/validate-manifests.py --tag "${GITHUB_REF_NAME}"
+      - name: Configure host tests
+        run: cmake -S . -B "${RUNNER_TEMP}/fota-client-build"
+      - name: Build host tests
+        run: cmake --build "${RUNNER_TEMP}/fota-client-build" --parallel
+      - name: Run host tests
+        run: ctest --test-dir "${RUNNER_TEMP}/fota-client-build" --output-on-failure
+      - name: Package release archive
+        run: pio pkg pack . --output "${RUNNER_TEMP}/fota-client-${GITHUB_REF_NAME}.tar.gz"
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive="${RUNNER_TEMP}/fota-client-${GITHUB_REF_NAME}.tar.gz"
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "$archive" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" "$archive" \
+              --title "${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi
+      - name: Publish to PlatformIO Registry
+        env:
+          PLATFORMIO_TOKEN: ${{ secrets.PLATFORMIO_TOKEN }}
+        run: |
+          if [[ -z "${PLATFORMIO_TOKEN}" ]]; then
+            echo "PLATFORMIO_TOKEN is not configured; skipping PlatformIO publication." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          PLATFORMIO_AUTH_TOKEN="${PLATFORMIO_TOKEN}" \
+            pio pkg publish --no-interactive --owner NodeWave-EA \
+            "${RUNNER_TEMP}/fota-client-${GITHUB_REF_NAME}.tar.gz"
+
+# Optional ESP Component Registry publication. Enable after confirming the
+# component package layout and registry credentials for this repository.
+# publish-esp-component:
+#   needs: release
+#   runs-on: ubuntu-latest
+#   permissions:
+#     contents: read
+#     id-token: write
+#   steps:
+#     - uses: actions/checkout@v4
+#     - uses: espressif/upload-components-ci-action@v2
+#       with:
+#         namespace: NodeWave-EA
+#         components: "fota-client: ."
+#         version: ${{ github.ref_name }}
+#         api_token: ${{ secrets.ESP_COMPONENT_TOKEN }}

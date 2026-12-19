@@ -1,0 +1,11 @@
+Checks: >
+  bugprone-*,
+  modernize-*,
+  performance-*,
+  readability-*,
+  -readability-identifier-length,
+  -readability-magic-numbers
+WarningsAsErrors: ""
+HeaderFilterRegex: "^(core|interfaces|platforms|tests|examples)/"
+SystemHeaders: false
+FormatStyle: file

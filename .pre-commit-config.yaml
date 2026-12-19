@@ -1,0 +1,29 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v18.1.8
+    hooks:
+      - id: clang-format
+        args: [--dry-run, --Werror]
+        types_or: [c, c++]
+  - repo: local
+    hooks:
+      - id: conventional-commit
+        name: check Conventional Commit message
+        entry: python3 scripts/check-commit-message.py
+        language: system
+        stages: [commit-msg]
+        always_run: true
+        pass_filenames: true
+      - id: ctest-before-push
+        name: remind or run CTest before push
+        entry: scripts/pre-push-check.sh
+        language: script
+        stages: [pre-push]
+        pass_filenames: false

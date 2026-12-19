@@ -1,0 +1,77 @@
+{
+  "name": "fota-client",
+  "version": "0.1.0",
+  "description": "Portable firmware-over-the-air client for ESP32 and ESP8266",
+  "keywords": [
+    "fota",
+    "ota",
+    "firmware",
+    "esp32",
+    "esp8266",
+    "esp-idf",
+    "arduino"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/NodeWave-EA/fota-client.git"
+  },
+  "authors": [
+    {
+      "name": "NodeWave EA"
+    }
+  ],
+  "license": "MIT",
+  "frameworks": [
+    "arduino",
+    "espidf"
+  ],
+  "platforms": [
+    "espressif32",
+    "espressif8266"
+  ],
+  "build": {
+    "includeDir": "core/include",
+    "srcDir": ".",
+    "srcFilter": [
+      "-<*>",
+      "+<core/src/*.cpp>",
+      "+<platforms/espressif32/arduino/*.cpp>",
+      "+<platforms/espressif32/espidf/*.cpp>",
+      "+<platforms/espressif8266/arduino/*.cpp>"
+    ],
+    "flags": [
+      "-Iinterfaces/include",
+      "-Iplatforms/espressif32/arduino",
+      "-Iplatforms/espressif32/espidf",
+      "-Iplatforms/espressif8266/arduino"
+    ]
+  },
+  "export": {
+    "include": [
+      "library.json",
+      "library.properties",
+      "keywords.txt",
+      "LICENSE",
+      "CHANGELOG.md",
+      "README.md",
+      "core/include/**",
+      "core/src/**",
+      "interfaces/include/**",
+      "platforms/espressif32/arduino/**",
+      "platforms/espressif32/espidf/**",
+      "platforms/espressif8266/arduino/**"
+    ],
+    "exclude": [
+      "tests/**",
+      "wiki/**",
+      "docs/**",
+      ".github/**",
+      ".vscode/**",
+      "build/**",
+      "**/build/**",
+      ".pio/**",
+      "**/.pio/**",
+      "examples/**"
+    ]
+  }
+}

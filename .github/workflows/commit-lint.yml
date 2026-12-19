@@ -1,0 +1,32 @@
+name: Commit lint
+
+on:
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  conventional-commits:
+    name: Conventional Commit title and subjects
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Validate pull request title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: python scripts/check-commit-message.py "$PR_TITLE"
+      - name: Validate commit subjects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate "repos/${GH_REPOSITORY}/pulls/${PR_NUMBER}/commits" \
+            --jq '.[].commit.message | split("\n")[0]' |
+            python scripts/check-commit-message.py --stdin

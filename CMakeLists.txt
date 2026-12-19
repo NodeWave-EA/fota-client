@@ -1,3 +1,52 @@
+if(COMMAND idf_component_register)
+    idf_component_register(
+        SRCS
+            "core/src/fota_version.cpp"
+            "core/src/fota_config.cpp"
+            "core/src/fota_state.cpp"
+            "core/src/fota_identity.cpp"
+            "core/src/fota_auth.cpp"
+            "core/src/fota_verify.cpp"
+            "core/src/fota_transport.cpp"
+            "core/src/fota_update.cpp"
+            "core/src/fota_diagnostics.cpp"
+            "core/src/fota_logging.cpp"
+            "core/src/fota_client.cpp"
+            "platforms/espressif32/espidf/espidf_clock.cpp"
+            "platforms/espressif32/espidf/espidf_crypto.cpp"
+            "platforms/espressif32/espidf/espidf_device.cpp"
+            "platforms/espressif32/espidf/espidf_logger.cpp"
+            "platforms/espressif32/espidf/espidf_storage.cpp"
+            "platforms/espressif32/espidf/espidf_system.cpp"
+            "platforms/espressif32/espidf/espidf_transport.cpp"
+            "platforms/espressif32/espidf/espidf_updater.cpp"
+        INCLUDE_DIRS
+            "core/include"
+            "interfaces/include"
+            "platforms/espressif32/espidf"
+        REQUIRES
+            app_update
+            esp_http_client
+            esp-tls
+            heap
+            esp_system
+            log
+            mbedtls
+            nvs_flash
+            spi_flash
+            esp_timer
+    )
+    target_compile_options(${COMPONENT_LIB} PRIVATE
+        -std=gnu++14
+        -Wall
+        -Wextra
+        -Werror
+        -fno-exceptions
+        -fno-rtti
+    )
+    return()
+endif()
+
 cmake_minimum_required(VERSION 3.16)
 project(fota_client_host LANGUAGES CXX)
 
