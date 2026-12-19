@@ -94,6 +94,10 @@ cd examples/espressif8266/arduino/Basic
 pio run -e esp8266
 ```
 
+From the repository root, `platformio.ini` defaults to `esp32s3`. Override it
+with `pio run -e <env>` to build another root environment:
+`esp32`, `esp32s2`, `esp32s3`, `esp32c3`, `esp32c5`, `esp32c6`, or `esp8266`.
+
 ## Security and Network Requirements
 
 Allow outbound connections as applicable: **TCP 443** for HTTPS, **UDP 53**
