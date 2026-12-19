@@ -6,7 +6,7 @@
 #include <psa/crypto.h>
 namespace fota {
 /**
- * @brief ESP-IDF PSA SHA-256 and native mbedTLS signature verification.
+ * @brief ESP-IDF PSA SHA-256 and native mbedTLS/PSA signature verification.
  *
  * Hash state belongs to this instance. Signing is unsupported; private keys
  * are never accepted or copied. Calls are synchronous; one instance is not

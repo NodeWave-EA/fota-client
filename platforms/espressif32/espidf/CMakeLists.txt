@@ -10,6 +10,7 @@ idf_component_register(
         "espidf_updater.cpp"
     INCLUDE_DIRS
         "."
+        "../../../core/include"
         "../../../interfaces/include"
     REQUIRES
         app_update

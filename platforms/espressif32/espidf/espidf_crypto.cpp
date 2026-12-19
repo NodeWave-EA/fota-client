@@ -2,9 +2,15 @@
 
 #include "espidf_crypto.h"
 
-#include <mbedtls/ecp.h>
 #include <mbedtls/pk.h>
 #include <mbedtls/version.h>
+#if MBEDTLS_MAJOR_VERSION >= 4
+extern "C" {
+#include <mbedtls/psa_util.h>
+}
+#else
+#include <mbedtls/ecp.h>
+#endif
 #include <cstring>
 
 namespace fota {
@@ -92,6 +98,67 @@ fota_error_t EspIdfCrypto::verify_signature(fota_byte_span_t digest,
         return fota_error_t::crypto;
     }
 
+#if MBEDTLS_MAJOR_VERSION >= 4
+    fota_error_t result = fota_error_t::crypto;
+    if (psa_crypto_init() != PSA_SUCCESS) {
+        mbedtls_pk_free(&key);
+        return fota_error_t::crypto;
+    }
+
+    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    psa_key_id_t key_id = PSA_KEY_ID_NULL;
+    bool key_imported = false;
+    psa_algorithm_t psa_algorithm = PSA_ALG_NONE;
+    const psa_key_type_t key_type = mbedtls_pk_get_key_type(&key);
+    if (std::strcmp(algorithm, "ECDSA_P256") == 0) {
+        if (key_type !=
+                PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_SECP_R1) ||
+            mbedtls_pk_get_bitlen(&key) != 256U) {
+            result = fota_error_t::signature_invalid;
+        } else {
+            psa_algorithm = PSA_ALG_ECDSA(PSA_ALG_SHA_256);
+        }
+    } else if (key_type == PSA_KEY_TYPE_RSA_PUBLIC_KEY) {
+        psa_algorithm = PSA_ALG_RSA_PKCS1V15_SIGN(PSA_ALG_SHA_256);
+    } else {
+        result = fota_error_t::signature_invalid;
+    }
+
+    if (psa_algorithm != PSA_ALG_NONE &&
+        mbedtls_pk_get_psa_attributes(
+            &key, PSA_KEY_USAGE_VERIFY_HASH, &attributes) == 0) {
+        psa_set_key_algorithm(&attributes, psa_algorithm);
+        if (mbedtls_pk_import_into_psa(&key, &attributes, &key_id) == 0) {
+            key_imported = true;
+            const uint8_t *verify_signature = signature.data;
+            size_t verify_signature_length = signature.length;
+            uint8_t raw_signature[64];
+            if (psa_algorithm == PSA_ALG_ECDSA(PSA_ALG_SHA_256)) {
+                if (mbedtls_ecdsa_der_to_raw(
+                        256U, signature.data, signature.length, raw_signature,
+                        sizeof(raw_signature), &verify_signature_length) != 0) {
+                    result = fota_error_t::signature_invalid;
+                } else {
+                    verify_signature = raw_signature;
+                }
+            }
+            if (result != fota_error_t::signature_invalid) {
+                const psa_status_t verify_status = psa_verify_hash(
+                    key_id, psa_algorithm, digest.data, digest.length,
+                    verify_signature, verify_signature_length);
+                result = verify_status == PSA_SUCCESS
+                             ? fota_error_t::ok
+                             : (verify_status == PSA_ERROR_INVALID_SIGNATURE
+                                    ? fota_error_t::signature_invalid
+                                    : fota_error_t::crypto);
+            }
+        }
+    }
+    if (key_imported) (void)psa_destroy_key(key_id);
+    psa_reset_key_attributes(&attributes);
+    mbedtls_pk_free(&key);
+    return result;
+#else
     int verify_result = -1;
     if (std::strcmp(algorithm, "ECDSA_P256") == 0) {
         if (mbedtls_pk_can_do(&key, MBEDTLS_PK_ECKEY) ||
@@ -111,6 +178,7 @@ fota_error_t EspIdfCrypto::verify_signature(fota_byte_span_t digest,
     mbedtls_pk_free(&key);
     return verify_result == 0 ? fota_error_t::ok
                               : fota_error_t::signature_invalid;
+#endif
 }
 
 fota_error_t EspIdfCrypto::sign_sha256(fota_byte_span_t,
