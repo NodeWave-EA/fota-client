@@ -54,6 +54,7 @@
       "LICENSE",
       "CHANGELOG.md",
       "README.md",
+      "src/**",
       "core/include/**",
       "core/src/**",
       "interfaces/include/**",
