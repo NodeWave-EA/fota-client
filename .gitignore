@@ -73,6 +73,4 @@ Thumbs.db
 wiki/
 
 Makefile
-fota_*
-!fota_*.cpp
-!fota_*.h
+/fota_*_tests
