@@ -1,4 +1,4 @@
-#include <FOTA_Client_ESP32.h>
+#include <fota-client.h>
 
 #include <Arduino.h>
 
