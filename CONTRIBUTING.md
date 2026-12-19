@@ -34,14 +34,32 @@ configured. ESP Component Registry publishing remains optional.
 
 ## Local checks and hooks
 
-Install [pre-commit](https://pre-commit.com/) and clang-format, then enable the
-repository hooks:
+### Option 1: Using `pre-commit` (recommended)
+
+Install [pre-commit](https://pre-commit.com/) and `clang-format`, then enable
+the repository hooks:
 
 ```sh
 pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
 ```
 
 The hooks check whitespace, YAML/JSON syntax, staged C/C++ formatting, commit
-subjects, and remind you to run CTest before pushing. Run all repository
-formatting checks with `scripts/check-format.sh`; use `scripts/format.sh` only
-when you intend to apply formatting to the full source tree.
+subjects, and remind you to run CTest before pushing.
+
+### Option 2: Direct Git hooks (without installing `pre-commit`)
+
+If you do not want to install `pre-commit`, you can hook the repository scripts
+directly into `.git/hooks/`:
+
+```sh
+printf '#!/bin/sh\nexec ./scripts/check-format.sh\n' > .git/hooks/pre-commit
+printf '#!/bin/sh\nexec python3 ./scripts/check-commit-message.py "$1"\n' > .git/hooks/commit-msg
+chmod +x .git/hooks/pre-commit .git/hooks/commit-msg
+```
+
+*(Note: `pre-commit` is still recommended for the extra YAML/JSON syntax and
+whitespace checks.)*
+
+Run all repository formatting checks with `scripts/check-format.sh`; use
+`scripts/format.sh` only when you intend to apply formatting to the full source
+tree.
