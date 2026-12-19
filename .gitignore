@@ -71,3 +71,8 @@ Thumbs.db
 # Documentation
 # ============================================================
 wiki/
+
+Makefile
+fota_*
+!fota_*.cpp
+!fota_*.h
