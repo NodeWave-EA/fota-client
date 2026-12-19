@@ -135,10 +135,16 @@ def main() -> int:
 
     errors = validate()
     if args.tag and not errors:
-        tag_version = args.tag[1:] if args.tag.startswith("v") else args.tag
-        if not SEMVER.fullmatch(tag_version):
-            errors.append(f"release tag {args.tag!r} is not vX.Y.Z")
+        tag_match = re.fullmatch(
+            r"v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+            r"(?:-(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)"
+            r"(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*)?",
+            args.tag,
+        )
+        if not tag_match:
+            errors.append(f"release tag {args.tag!r} is not vX.Y.Z or a prerelease of it")
         else:
+            tag_version = ".".join(tag_match.groups())
             library = json.loads((ROOT / "library.json").read_text(encoding="utf-8"))
             properties = read_properties(ROOT / "library.properties")
             component = yaml.safe_load((ROOT / "idf_component.yml").read_text(encoding="utf-8"))

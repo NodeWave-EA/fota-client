@@ -3,19 +3,17 @@ name: Release
 on:
   push:
     tags:
-      - "v*.*.*"
+      - "v[0-9]*.[0-9]*.[0-9]*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    name: Verify, package, and publish
+  verify:
+    name: Verify and package
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
@@ -30,43 +28,66 @@ jobs:
         run: ctest --test-dir "${RUNNER_TEMP}/fota-client-build" --output-on-failure
       - name: Package release archive
         run: pio pkg pack . --output "${RUNNER_TEMP}/fota-client-${GITHUB_REF_NAME}.tar.gz"
-      - name: Create GitHub Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-package
+          path: ${{ runner.temp }}/fota-client-${{ github.ref_name }}.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-package
+          path: ${{ runner.temp }}/release-package
+      - name: Set release type
+        id: release-type
         env:
-          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          archive="${RUNNER_TEMP}/fota-client-${GITHUB_REF_NAME}.tar.gz"
-          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            gh release upload "${GITHUB_REF_NAME}" "$archive" --clobber
+          if [[ "${RELEASE_TAG}" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            echo "make_latest=false" >> "$GITHUB_OUTPUT"
           else
-            gh release create "${GITHUB_REF_NAME}" "$archive" \
-              --title "${GITHUB_REF_NAME}" \
-              --generate-notes
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            echo "make_latest=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Publish to PlatformIO Registry
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          files: ${{ runner.temp }}/release-package/*.tar.gz
+          generate_release_notes: true
+          prerelease: ${{ steps.release-type.outputs.prerelease }}
+          make_latest: ${{ steps.release-type.outputs.make_latest }}
+
+  publish-platformio:
+    name: Publish to PlatformIO Registry
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-package
+          path: ${{ runner.temp }}/release-package
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - run: python -m pip install --disable-pip-version-check platformio
+      - name: Publish package when credentials are configured
         env:
           PLATFORMIO_TOKEN: ${{ secrets.PLATFORMIO_TOKEN }}
+          PACKAGE_ARCHIVE: ${{ runner.temp }}/release-package/fota-client-${{ github.ref_name }}.tar.gz
         run: |
           if [[ -z "${PLATFORMIO_TOKEN}" ]]; then
             echo "PLATFORMIO_TOKEN is not configured; skipping PlatformIO publication." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           PLATFORMIO_AUTH_TOKEN="${PLATFORMIO_TOKEN}" \
-            pio pkg publish --no-interactive --owner NodeWave-EA \
-            "${RUNNER_TEMP}/fota-client-${GITHUB_REF_NAME}.tar.gz"
-
-# Optional ESP Component Registry publication. Enable after confirming the
-# component package layout and registry credentials for this repository.
-# publish-esp-component:
-#   needs: release
-#   runs-on: ubuntu-latest
-#   permissions:
-#     contents: read
-#     id-token: write
-#   steps:
-#     - uses: actions/checkout@v4
-#     - uses: espressif/upload-components-ci-action@v2
-#       with:
-#         namespace: NodeWave-EA
-#         components: "fota-client: ."
-#         version: ${{ github.ref_name }}
-#         api_token: ${{ secrets.ESP_COMPONENT_TOKEN }}
+            pio pkg publish --no-interactive --owner NodeWave-EA "${PACKAGE_ARCHIVE}"
