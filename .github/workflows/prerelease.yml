@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-      - run: python -m pip install --disable-pip-version-check pyyaml
+      - run: python -m pip install --disable-pip-version-check pyyaml platformio
       - name: Validate package manifests and workflow YAML
         run: python scripts/validate-manifests.py
       - name: Configure host tests
@@ -30,6 +30,13 @@ jobs:
         run: cmake --build "${RUNNER_TEMP}/fota-client-build" --parallel
       - name: Run host tests
         run: ctest --test-dir "${RUNNER_TEMP}/fota-client-build" --output-on-failure
+      - name: Package release archive
+        run: pio pkg pack . --output "${RUNNER_TEMP}/fota-client-prerelease.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prerelease-package
+          path: ${{ runner.temp }}/fota-client-prerelease.tar.gz
+          if-no-files-found: error
 
   prerelease:
     name: Publish rolling pre-release
@@ -41,6 +48,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: prerelease-package
+          path: ${{ runner.temp }}/release-package
       - name: Prepare release notes
         run: |
           short_sha="$(git rev-parse --short "${GITHUB_SHA}")"
@@ -57,5 +68,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Rolling pre-release
           body_path: ${{ runner.temp }}/release-notes.md
+          files: ${{ runner.temp }}/release-package/fota-client-prerelease.tar.gz
           prerelease: true
           make_latest: false
+          overwrite_files: true
