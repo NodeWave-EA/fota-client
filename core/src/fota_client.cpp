@@ -29,23 +29,114 @@ void copy_fixed(char *out, size_t out_size, const char *value) {
     }
 }
 
+void skip_json_whitespace(const char *&cursor) {
+    while (*cursor == ' ' || *cursor == '\t' ||
+           *cursor == '\r' || *cursor == '\n') {
+        ++cursor;
+    }
+}
+
+bool skip_json_string(const char *&cursor) {
+    if (*cursor != '"') return false;
+    ++cursor;
+    while (*cursor) {
+        if (*cursor == '"') {
+            ++cursor;
+            return true;
+        }
+        if (*cursor == '\\') {
+            ++cursor;
+            if (!*cursor) return false;
+        }
+        ++cursor;
+    }
+    return false;
+}
+
+bool skip_json_value(const char *&cursor) {
+    skip_json_whitespace(cursor);
+    if (*cursor == '"') return skip_json_string(cursor);
+    if (*cursor == '{' || *cursor == '[') {
+        char expected_closers[16];
+        size_t depth = 0U;
+        while (*cursor) {
+            if (*cursor == '"') {
+                if (!skip_json_string(cursor)) return false;
+                continue;
+            }
+            if (*cursor == '{' || *cursor == '[') {
+                if (depth == sizeof(expected_closers)) return false;
+                expected_closers[depth++] =
+                    *cursor == '{' ? '}' : ']';
+            } else if (*cursor == '}' || *cursor == ']') {
+                if (depth == 0U ||
+                    expected_closers[depth - 1U] != *cursor) {
+                    return false;
+                }
+                --depth;
+                ++cursor;
+                if (depth == 0U) return true;
+                continue;
+            }
+            ++cursor;
+        }
+        return false;
+    }
+
+    const char *start = cursor;
+    while (*cursor && *cursor != ',' && *cursor != '}' &&
+           *cursor != ' ' && *cursor != '\t' &&
+           *cursor != '\r' && *cursor != '\n') {
+        ++cursor;
+    }
+    return cursor != start;
+}
+
 const char *find_key(const char *json, const char *key) {
     if (!json || !key) return nullptr;
-    char marker[96];
-    if (std::snprintf(marker, sizeof(marker), "\"%s\"", key) < 0) return nullptr;
-    return std::strstr(json, marker);
+    const char *cursor = json;
+    const char *found = nullptr;
+    skip_json_whitespace(cursor);
+    if (*cursor++ != '{') return nullptr;
+
+    while (*cursor) {
+        skip_json_whitespace(cursor);
+        if (*cursor == '}') {
+            ++cursor;
+            skip_json_whitespace(cursor);
+            return *cursor == '\0' ? found : nullptr;
+        }
+        const char *key_position = cursor;
+        if (!skip_json_string(cursor)) return nullptr;
+        const char *key_end = cursor - 1U;
+        const size_t key_length =
+            static_cast<size_t>(key_end - key_position - 1U);
+        skip_json_whitespace(cursor);
+        if (*cursor++ != ':') return nullptr;
+        if (key_length == std::strlen(key) &&
+            std::memcmp(key_position + 1U, key, key_length) == 0) {
+            if (found) return nullptr;
+            found = key_position;
+        }
+        if (!skip_json_value(cursor)) return nullptr;
+        skip_json_whitespace(cursor);
+        if (*cursor == '}') continue;
+        if (*cursor++ != ',') return nullptr;
+        skip_json_whitespace(cursor);
+        if (*cursor == '}') return nullptr;
+    }
+    return nullptr;
 }
 
 bool extract_string(const char *json, const char *key,
                     char *out, size_t out_size) {
     const char *key_pos = find_key(json, key);
     if (!key_pos || !out || out_size == 0U) return false;
-    char marker[96];
-    if (std::snprintf(marker, sizeof(marker), "\"%s\"", key) < 0) return false;
-    const char *colon = std::strchr(key_pos + std::strlen(marker), ':');
+    const char *colon = std::strchr(key_pos + std::strlen(key) + 2U, ':');
     if (!colon) return false;
     ++colon;
-    while (*colon == ' ' || *colon == '\t') ++colon;
+    while (*colon == ' ' || *colon == '\t' ||
+           *colon == '\r' || *colon == '\n') ++colon;
     if (*colon != '"') return false;
     ++colon;
     size_t used = 0U;
@@ -55,6 +146,10 @@ bool extract_string(const char *json, const char *key,
         out[used++] = *colon++;
     }
     if (*colon != '"') return false;
+    const char *after = colon + 1U;
+    while (*after == ' ' || *after == '\t' ||
+           *after == '\r' || *after == '\n') ++after;
+    if (*after != ',' && *after != '}') return false;
     out[used] = '\0';
     return true;
 }
@@ -62,37 +157,62 @@ bool extract_string(const char *json, const char *key,
 bool extract_bool(const char *json, const char *key, bool &out) {
     const char *key_pos = find_key(json, key);
     if (!key_pos) return false;
-    char marker[96];
-    if (std::snprintf(marker, sizeof(marker), "\"%s\"", key) < 0) return false;
-    const char *colon = std::strchr(key_pos + std::strlen(marker), ':');
+    const char *colon = std::strchr(key_pos + std::strlen(key) + 2U, ':');
     if (!colon) return false;
     ++colon;
-    while (*colon == ' ' || *colon == '\t') ++colon;
+    while (*colon == ' ' || *colon == '\t' ||
+           *colon == '\r' || *colon == '\n') ++colon;
     if (std::strncmp(colon, "true", 4U) == 0) {
+        const char *after = colon + 4U;
+        while (*after == ' ' || *after == '\t' ||
+               *after == '\r' || *after == '\n') ++after;
+        if (*after != ',' && *after != '}') return false;
         out = true;
         return true;
     }
     if (std::strncmp(colon, "false", 5U) == 0) {
+        const char *after = colon + 5U;
+        while (*after == ' ' || *after == '\t' ||
+               *after == '\r' || *after == '\n') ++after;
+        if (*after != ',' && *after != '}') return false;
         out = false;
         return true;
     }
     return false;
 }
 
-bool extract_uint32(const char *json, const char *key, uint32_t &out) {
+bool extract_uint64(const char *json, const char *key,
+                    uint64_t &out, bool &present) {
     const char *key_pos = find_key(json, key);
-    if (!key_pos) return false;
-    char marker[96];
-    if (std::snprintf(marker, sizeof(marker), "\"%s\"", key) < 0) return false;
-    const char *colon = std::strchr(key_pos + std::strlen(marker), ':');
+    present = key_pos != nullptr;
+    if (!present) return true;
+    const char *colon = std::strchr(key_pos + std::strlen(key) + 2U, ':');
     if (!colon) return false;
     ++colon;
-    while (*colon == ' ' || *colon == '\t') ++colon;
+    while (*colon == ' ' || *colon == '\t' ||
+           *colon == '\r' || *colon == '\n') ++colon;
+    if (*colon < '0' || *colon > '9') return false;
+    if (*colon == '0' && colon[1] >= '0' && colon[1] <= '9') return false;
     uint64_t value = 0U;
     while (*colon >= '0' && *colon <= '9') {
-        value = value * 10U + static_cast<uint32_t>(*colon - '0');
-        if (value > UINT32_MAX) return false;
+        const uint64_t digit = static_cast<uint64_t>(*colon - '0');
+        if (value > (UINT64_MAX - digit) / 10U) return false;
+        value = value * 10U + digit;
         ++colon;
+    }
+    while (*colon == ' ' || *colon == '\t' ||
+           *colon == '\r' || *colon == '\n') ++colon;
+    if (*colon != ',' && *colon != '}') return false;
+    out = value;
+    return true;
+}
+
+bool extract_uint32(const char *json, const char *key, uint32_t &out) {
+    uint64_t value = 0U;
+    bool present = false;
+    if (!extract_uint64(json, key, value, present) ||
+        !present || value > UINT32_MAX) {
+        return false;
     }
     out = static_cast<uint32_t>(value);
     return true;
@@ -110,7 +230,9 @@ FotaClient::FotaClient(fota_dependencies_t dependencies,
       trust_(trust),
       state_(fota_state_t::idle),
       last_error_(fota_error_t::ok),
-      last_check_ms_(0U) {
+      last_check_ms_(0U),
+      manifest_expiry_ms_(0U),
+      effective_check_interval_ms_(config.check_interval_ms) {
     copy_fixed(server_url_, sizeof(server_url_), server_url);
     copy_fixed(hardware_model_, sizeof(hardware_model_), hardware_model);
     copy_fixed(current_version_, sizeof(current_version_), current_version);
@@ -159,6 +281,8 @@ fota_error_t FotaClient::begin() {
     state_ = fota_state_t::idle;
     last_error_ = fota_error_t::ok;
     last_check_ms_ = 0U;
+    manifest_expiry_ms_ = 0U;
+    effective_check_interval_ms_ = config_.check_interval_ms;
     return fota_error_t::ok;
 }
 
@@ -167,7 +291,7 @@ fota_error_t FotaClient::tick() {
         case fota_state_t::idle: {
             const uint64_t now = dependencies_.clock.now_ms();
             if (last_check_ms_ == 0U ||
-                now - last_check_ms_ >= config_.check_interval_ms) {
+                now - last_check_ms_ >= effective_check_interval_ms_) {
                 last_check_ms_ = now;
                 state_ = fota_state_t::initializing;
             }
@@ -283,6 +407,9 @@ fota_error_t FotaClient::check_update() {
         return last_error_;
     }
     response[bytes_read] = '\0';
+    const uint64_t fetched_at_ms = dependencies_.clock.now_ms();
+    effective_check_interval_ms_ = config_.check_interval_ms;
+    manifest_expiry_ms_ = 0U;
 
     if (!extract_bool(reinterpret_cast<const char *>(response),
                       "update_available", manifest_.update_available) ||
@@ -294,6 +421,9 @@ fota_error_t FotaClient::check_update() {
         !extract_string(reinterpret_cast<const char *>(response),
                         "hash", manifest_.sha256_hex,
                         sizeof(manifest_.sha256_hex)) ||
+        !extract_string(reinterpret_cast<const char *>(response),
+                        "hash_algorithm", manifest_.hash_algorithm,
+                        sizeof(manifest_.hash_algorithm)) ||
         !extract_string(reinterpret_cast<const char *>(response),
                         "signature", manifest_.signature_base64,
                         sizeof(manifest_.signature_base64)) ||
@@ -308,10 +438,41 @@ fota_error_t FotaClient::check_update() {
                         "download_url", manifest_.download_url,
                         sizeof(manifest_.download_url)) ||
         !extract_uint32(reinterpret_cast<const char *>(response),
-                        "file_size", manifest_.file_size)) {
+                        "file_size", manifest_.file_size) ||
+        !extract_uint32(reinterpret_cast<const char *>(response),
+                        "expires_in", manifest_.expires_in)) {
         last_error_ = fota_error_t::manifest;
         state_ = fota_state_t::failed;
         return last_error_;
+    }
+
+    uint64_t check_interval_seconds = 0U;
+    bool has_check_interval = false;
+    if (!extract_uint64(reinterpret_cast<const char *>(response),
+                        "check_interval_seconds", check_interval_seconds,
+                        has_check_interval) ||
+        manifest_.expires_in == 0U ||
+        manifest_.expires_in > 2592000U ||
+        std::strcmp(manifest_.hash_algorithm, "sha256") != 0 ||
+        std::strcmp(manifest_.hardware_model, hardware_model_) != 0 ||
+        fetched_at_ms > UINT64_MAX -
+            static_cast<uint64_t>(manifest_.expires_in) * 1000U ||
+        (has_check_interval &&
+         (check_interval_seconds == 0U ||
+          check_interval_seconds > UINT32_MAX / 1000U))) {
+        last_error_ = fota_error_t::manifest;
+        state_ = fota_state_t::failed;
+        return last_error_;
+    }
+    manifest_expiry_ms_ =
+        fetched_at_ms + static_cast<uint64_t>(manifest_.expires_in) * 1000U;
+    if (has_check_interval) {
+        manifest_.check_interval_seconds =
+            static_cast<uint32_t>(check_interval_seconds);
+        effective_check_interval_ms_ =
+            manifest_.check_interval_seconds * 1000U;
+    } else {
+        manifest_.check_interval_seconds = 0U;
     }
 
     if (!manifest_.update_available) {
@@ -325,6 +486,12 @@ fota_error_t FotaClient::check_update() {
 }
 
 fota_error_t FotaClient::open_download() {
+    if (manifest_expiry_ms_ == 0U ||
+        dependencies_.clock.now_ms() >= manifest_expiry_ms_) {
+        last_error_ = fota_error_t::timeout;
+        state_ = fota_state_t::failed;
+        return last_error_;
+    }
     std::memset(&verification_manifest_, 0, sizeof(verification_manifest_));
     copy_fixed(verification_manifest_.version,
                sizeof(verification_manifest_.version),
@@ -418,10 +585,10 @@ fota_error_t FotaClient::download_chunk() {
 }
 
 fota_error_t FotaClient::verify_and_commit() {
-    fota_error_t result = fota_update_verify_finalize_activate(
+    fota_error_t result = fota_update_verify_finalize_activate_until(
         update_session_, dependencies_.updater, dependencies_.storage,
         dependencies_.crypto, current_version_, verification_manifest_,
-        trust_, true);
+        trust_, true, dependencies_.clock, manifest_expiry_ms_);
     if (result != fota_error_t::ok) {
         last_error_ = result;
         state_ = fota_state_t::failed;

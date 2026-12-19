@@ -11,6 +11,7 @@ namespace fota {
 class IUpdater;
 class IStorage;
 class ICrypto;
+class IClock;
 
 /** @brief Update-session state. Transitions are terminal on verification failure. */
 enum class fota_update_state_t : uint8_t {
@@ -81,6 +82,24 @@ fota_error_t fota_update_verify_finalize_activate(
     const fota_verification_manifest_t &manifest,
     const fota_pinned_signing_key_t &trusted_key,
     bool activate);
+
+/**
+ * @brief Verifies, finalizes, and activates only while the manifest is unexpired.
+ *
+ * The monotonic deadline is checked before finalization and immediately before
+ * activation. On expiry the session is aborted and activation is not requested.
+ */
+fota_error_t fota_update_verify_finalize_activate_until(
+    fota_update_session_t &session,
+    IUpdater &updater,
+    IStorage *storage,
+    ICrypto &crypto,
+    const char *current_version,
+    const fota_verification_manifest_t &manifest,
+    const fota_pinned_signing_key_t &trusted_key,
+    bool activate,
+    IClock &clock,
+    uint64_t expires_at_ms);
 
 /** @brief Aborts an update and closes optional storage. */
 fota_error_t fota_update_abort(fota_update_session_t &session,

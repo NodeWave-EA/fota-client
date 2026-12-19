@@ -1,4 +1,5 @@
 #include "fota/fota_update.h"
+#include "fota/i_clock.h"
 #include "fota/i_crypto.h"
 #include "fota/i_storage.h"
 #include "fota/i_updater.h"
@@ -143,6 +144,25 @@ public:
                                    fota::fota_mutable_span_t,
                                    size_t &length) override {
         length = 0U;
+        return fota::fota_error_t::not_supported;
+    }
+};
+
+class AdvancingClock : public fota::IClock {
+public:
+    uint64_t before_finalize;
+    uint64_t before_activate;
+    mutable unsigned calls;
+
+    AdvancingClock(uint64_t finalize_time, uint64_t activate_time)
+        : before_finalize(finalize_time), before_activate(activate_time),
+          calls(0U) {}
+
+    uint64_t now_ms() const override {
+        return calls++ == 0U ? before_finalize : before_activate;
+    }
+
+    fota::fota_error_t wall_time_seconds(uint64_t &) const override {
         return fota::fota_error_t::not_supported;
     }
 };
@@ -353,6 +373,37 @@ void test_rollback() {
                fota::fota_error_t::rollback && updater.rejected,
            "rollback rejection must propagate");
 }
+
+void test_expiry_before_activation() {
+    MockUpdater updater;
+    MockCrypto crypto;
+    fota::fota_update_session_t session = {
+        fota::fota_update_state_t::idle, 32U, 0U, {0}
+    };
+    expect(fota::fota_update_begin(session, updater, nullptr, crypto, 32U) ==
+               fota::fota_error_t::ok,
+           "expiry verification setup must begin");
+
+    uint8_t bytes[32];
+    std::memset(bytes, 0x11, sizeof(bytes));
+    fota::fota_update_progress_t progress = {0U, 0U, 0U};
+    expect(fota::fota_update_write_chunk(
+               session, updater, nullptr, crypto,
+               {bytes, sizeof(bytes)}, progress) == fota::fota_error_t::ok,
+           "expiry verification image chunk must write");
+
+    fota::fota_verification_manifest_t manifest;
+    fota::fota_pinned_signing_key_t trust;
+    make_manifest(manifest);
+    make_trust(trust);
+    manifest.image_size = 32U;
+    AdvancingClock clock(999U, 1000U);
+    expect(fota::fota_update_verify_finalize_activate_until(
+               session, updater, nullptr, crypto, "1.0.0", manifest, trust,
+               true, clock, 1000U) == fota::fota_error_t::timeout &&
+               updater.finalized && updater.aborted && !updater.activated,
+           "expiry immediately before activation must abort without activating");
+}
 } // namespace
 
 int main() {
@@ -360,6 +411,7 @@ int main() {
     test_abort_failures();
     test_hash_signature_and_truncation();
     test_rollback();
+    test_expiry_before_activation();
     if (failures != 0) return 1;
     std::printf("PASS: fota update tests\n");
     return 0;

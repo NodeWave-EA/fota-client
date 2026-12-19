@@ -1,0 +1,34 @@
+idf_component_register(
+    SRCS
+        "espidf_clock.cpp"
+        "espidf_crypto.cpp"
+        "espidf_device.cpp"
+        "espidf_logger.cpp"
+        "espidf_storage.cpp"
+        "espidf_system.cpp"
+        "espidf_transport.cpp"
+        "espidf_updater.cpp"
+    INCLUDE_DIRS
+        "."
+        "../../../interfaces/include"
+    REQUIRES
+        app_update
+        esp_http_client
+        esp-tls
+        heap
+        esp_system
+        log
+        mbedtls
+        nvs_flash
+        spi_flash
+        esp_timer
+)
+
+target_compile_options(${COMPONENT_LIB} PRIVATE
+    -std=gnu++14
+    -Wall
+    -Wextra
+    -Werror
+    -fno-exceptions
+    -fno-rtti
+)

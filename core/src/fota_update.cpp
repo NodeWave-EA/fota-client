@@ -1,6 +1,7 @@
 #include "fota/fota_update.h"
 
 #include "fota/i_crypto.h"
+#include "fota/i_clock.h"
 #include "fota/i_storage.h"
 #include "fota/i_updater.h"
 
@@ -103,7 +104,8 @@ fota_error_t fota_update_write_chunk(fota_update_session_t &session,
     return fota_error_t::ok;
 }
 
-fota_error_t fota_update_verify_finalize_activate(
+namespace {
+fota_error_t verify_finalize_activate(
     fota_update_session_t &session,
     IUpdater &updater,
     IStorage *storage,
@@ -111,7 +113,9 @@ fota_error_t fota_update_verify_finalize_activate(
     const char *current_version,
     const fota_verification_manifest_t &manifest,
     const fota_pinned_signing_key_t &trusted_key,
-    bool activate) {
+    bool activate,
+    IClock *clock,
+    uint64_t expires_at_ms) {
     if (session.state != fota_update_state_t::downloading ||
         session.bytes_received != session.image_size ||
         session.image_size == 0U ||
@@ -143,6 +147,10 @@ fota_error_t fota_update_verify_finalize_activate(
     }
 
     session.state = fota_update_state_t::verified;
+    if (clock && clock->now_ms() >= expires_at_ms) {
+        (void)abort_session(session, updater, storage);
+        return fota_error_t::timeout;
+    }
     fota_error_t finalized = updater.finalize();
     if (finalized != fota_error_t::ok) {
         (void)abort_session(session, updater, storage);
@@ -159,6 +167,10 @@ fota_error_t fota_update_verify_finalize_activate(
     }
 
     if (activate) {
+        if (clock && clock->now_ms() >= expires_at_ms) {
+            (void)abort_session(session, updater, storage);
+            return fota_error_t::timeout;
+        }
         fota_error_t activated = updater.activate();
         if (activated != fota_error_t::ok) {
             (void)abort_session(session, updater, storage);
@@ -167,6 +179,38 @@ fota_error_t fota_update_verify_finalize_activate(
         session.state = fota_update_state_t::activated;
     }
     return fota_error_t::ok;
+}
+} // namespace
+
+fota_error_t fota_update_verify_finalize_activate(
+    fota_update_session_t &session,
+    IUpdater &updater,
+    IStorage *storage,
+    ICrypto &crypto,
+    const char *current_version,
+    const fota_verification_manifest_t &manifest,
+    const fota_pinned_signing_key_t &trusted_key,
+    bool activate) {
+    return verify_finalize_activate(session, updater, storage, crypto,
+                                    current_version, manifest, trusted_key,
+                                    activate, nullptr, 0U);
+}
+
+fota_error_t fota_update_verify_finalize_activate_until(
+    fota_update_session_t &session,
+    IUpdater &updater,
+    IStorage *storage,
+    ICrypto &crypto,
+    const char *current_version,
+    const fota_verification_manifest_t &manifest,
+    const fota_pinned_signing_key_t &trusted_key,
+    bool activate,
+    IClock &clock,
+    uint64_t expires_at_ms) {
+    if (expires_at_ms == 0U) return fota_error_t::invalid_argument;
+    return verify_finalize_activate(session, updater, storage, crypto,
+                                    current_version, manifest, trusted_key,
+                                    activate, &clock, expires_at_ms);
 }
 
 fota_error_t fota_update_abort(fota_update_session_t &session,

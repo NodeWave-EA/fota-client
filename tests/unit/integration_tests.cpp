@@ -21,6 +21,35 @@ void expect(bool condition, const char *message) {
     }
 }
 
+bool make_manifest(char *out, size_t out_size,
+                   const char *hardware_model,
+                   const char *file_size,
+                   const char *hash_algorithm,
+                   const char *expires_in,
+                   const char *check_interval_field,
+                   bool update_available = true) {
+    char hash[65];
+    for (size_t i = 0; i < 32U; ++i) {
+        hash[i * 2U] = '5';
+        hash[i * 2U + 1U] = 'a';
+    }
+    hash[64] = '\0';
+    const int length = std::snprintf(
+        out, out_size,
+        "{\"update_available\":%s,\"firmware_id\":\"fw-1\","
+        "\"version\":\"2.0.0\",\"hardware_model\":\"%s\","
+        "\"hash\":\"%s\",\"hash_algorithm\":\"%s\","
+        "\"signature\":\"QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=\","
+        "\"signature_algorithm\":\"ECDSA_P256\","
+        "\"public_key_id\":\"firmware-key-1\","
+        "\"download_url\":\"https://example.com/firmware.bin\","
+        "\"file_size\":%s,\"expires_in\":%s%s}",
+        update_available ? "true" : "false", hardware_model, hash,
+        hash_algorithm, file_size, expires_in,
+        check_interval_field ? check_interval_field : "");
+    return length >= 0 && static_cast<size_t>(length) < out_size;
+}
+
 class MockTransport : public fota::ITransport {
 public:
     bool download;
@@ -29,12 +58,17 @@ public:
     fota::fota_error_t read_result;
     int32_t status;
     size_t download_remaining;
+    char check_response[2048];
 
     MockTransport()
         : download(false), check(false),
           open_result(fota::fota_error_t::ok),
           read_result(fota::fota_error_t::ok),
-          status(200), download_remaining(1024U) {}
+          status(200), download_remaining(1024U), check_response{0} {
+        (void)make_manifest(check_response, sizeof(check_response),
+                            "esp32dev", "1024", "sha256", "300",
+                            ",\"check_interval_seconds\":30");
+    }
 
     fota::fota_error_t open(const char *, const char *url,
                             fota::fota_byte_span_t,
@@ -51,28 +85,9 @@ public:
                             size_t &bytes_read) override {
         if (read_result != fota::fota_error_t::ok) return read_result;
         if (check) {
-            static const char response[] =
-                "{\"update_available\":true,"
-                "\"firmware_id\":\"fw-1\","
-                "\"version\":\"2.0.0\","
-                "\"hardware_model\":\"esp32dev\","
-                "\"hash\":\"";
-            char full[2048];
-            std::strcpy(full, response);
-            size_t pos = std::strlen(full);
-            for (size_t i = 0; i < 64U; ++i) {
-                full[pos++] = (i & 1U) ? 'a' : '5';
-            }
-            full[pos] = '\0';
-            std::strcat(full,
-                        "\",\"signature\":\"QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=\","
-                        "\"signature_algorithm\":\"ECDSA_P256\","
-                        "\"public_key_id\":\"firmware-key-1\","
-                        "\"download_url\":\"https://example.com/firmware.bin\","
-                        "\"file_size\":1024}");
-            const size_t length = std::strlen(full);
+            const size_t length = std::strlen(check_response);
             if (length > out.length) return fota::fota_error_t::invalid_argument;
-            std::memcpy(out.data, full, length);
+            std::memcpy(out.data, check_response, length);
             bytes_read = length;
             check = false;
             return fota::fota_error_t::ok;
@@ -261,6 +276,51 @@ public:
     }
 };
 
+fota::fota_error_t check_manifest(const char *hardware_model,
+                                  const char *file_size,
+                                  const char *hash_algorithm,
+                                  const char *expires_in,
+                                  const char *check_interval_field,
+                                  uint64_t advance_after_fetch_ms,
+                                  bool &updater_began) {
+    MockTransport transport;
+    (void)make_manifest(transport.check_response,
+                        sizeof(transport.check_response),
+                        hardware_model, file_size, hash_algorithm, expires_in,
+                        check_interval_field);
+    MockUpdater updater;
+    MockCrypto crypto;
+    MockDevice device;
+    MockSystem system;
+    MockClock clock;
+    MockLogger logger;
+    fota::fota_pinned_signing_key_t trust = {{0}, {0}, {0}};
+    std::strcpy(trust.key_id, "firmware-key-1");
+    std::strcpy(trust.algorithm, "ECDSA_P256");
+    std::strcpy(trust.public_key_pem, "-----BEGIN PUBLIC KEY-----test");
+    fota::FotaClient client(
+        fota::fota_dependencies_t{
+            transport, updater, nullptr, crypto, device, system, clock, logger
+        },
+        fota::fota_config_defaults(), trust,
+        "https://example.com", "esp32dev", "1.0.0");
+    if (client.begin() != fota::fota_error_t::ok) {
+        return fota::fota_error_t::invalid_config;
+    }
+    (void)client.tick();
+    (void)client.tick();
+    (void)client.tick();
+    (void)client.tick();
+    fota::fota_error_t result = client.tick();
+    if (result == fota::fota_error_t::ok &&
+        advance_after_fetch_ms > 0U) {
+        clock.now += advance_after_fetch_ms;
+        result = client.tick();
+    }
+    updater_began = updater.began;
+    return result;
+}
+
 void test_full_lifecycle() {
     MockTransport transport;
     MockUpdater updater;
@@ -310,6 +370,15 @@ void test_full_lifecycle() {
                updater.confirmed &&
                client.state() == fota::fota_state_t::completed,
            "client must mark valid and complete");
+    (void)client.tick();
+    clock.now = 30999U;
+    expect(client.tick() == fota::fota_error_t::ok &&
+               client.state() == fota::fota_state_t::idle,
+           "server check interval must delay the next check until 30 seconds");
+    clock.now = 31000U;
+    expect(client.tick() == fota::fota_error_t::ok &&
+               client.state() == fota::fota_state_t::initializing,
+           "server check interval must trigger a check at 30 seconds");
 }
 
 void test_signature_abort_and_rollback() {
@@ -352,11 +421,99 @@ void test_signature_abort_and_rollback() {
                client.state() == fota::fota_state_t::failed,
            "signature failure must abort without activation");
 }
+
+void test_manifest_field_validation() {
+    bool updater_began = false;
+    expect(check_manifest("esp32dev", "1024junk", "sha256", "300", nullptr,
+                          0U, updater_began) ==
+               fota::fota_error_t::manifest,
+           "file_size with trailing non-digit data must fail");
+    expect(check_manifest("esp32dev", "1024.0", "sha256", "300", nullptr,
+                          0U, updater_began) ==
+               fota::fota_error_t::manifest,
+           "file_size with a fractional part must fail");
+    expect(check_manifest("esp32dev", "01024", "sha256", "300", nullptr,
+                          0U, updater_began) ==
+               fota::fota_error_t::manifest,
+           "file_size with a leading zero must fail strict JSON integer parsing");
+    expect(check_manifest("esp32dev", "4294967296", "sha256", "300",
+                          nullptr, 0U, updater_began) ==
+               fota::fota_error_t::manifest,
+           "file_size above uint32 range must fail");
+    expect(check_manifest("esp32dev", "18446744073709551616", "sha256",
+                          "300", nullptr, 0U, updater_began) ==
+               fota::fota_error_t::manifest,
+           "file_size above uint64 range must fail before arithmetic overflow");
+    expect(check_manifest("esp32dev", "1024", "SHA256", "300", nullptr,
+                          0U, updater_began) ==
+               fota::fota_error_t::manifest,
+           "unsupported hash_algorithm must fail closed");
+    expect(check_manifest("ESP32-S3", "1024", "sha256", "300", nullptr,
+                          0U, updater_began) ==
+               fota::fota_error_t::manifest,
+           "manifest hardware_model must exactly match device configuration");
+    expect(check_manifest("esp32dev", "1024", "sha256", "1",
+                          ",\"check_interval_seconds\":30", 1000U,
+                          updater_began) == fota::fota_error_t::timeout &&
+               !updater_began,
+           "expired manifest must not begin downloading");
+    expect(check_manifest("esp32dev", "1024", "sha256", "2592001", nullptr,
+                          0U, updater_began) == fota::fota_error_t::manifest,
+           "expires_in above 30 days must fail");
+    expect(check_manifest("esp32dev", "1024", "sha256", "300",
+                          ",\"check_interval_seconds\":4294968", 0U,
+                          updater_began) == fota::fota_error_t::manifest,
+           "check interval whose milliseconds overflow uint32 must fail");
+}
+
+void test_check_interval_default_fallback() {
+    MockTransport transport;
+    expect(make_manifest(transport.check_response,
+                         sizeof(transport.check_response), "esp32dev", "1024",
+                         "sha256", "300", nullptr, false),
+           "fallback interval manifest must fit its test buffer");
+    MockUpdater updater;
+    MockCrypto crypto;
+    MockDevice device;
+    MockSystem system;
+    MockClock clock;
+    MockLogger logger;
+    fota::fota_pinned_signing_key_t trust = {{0}, {0}, {0}};
+    std::strcpy(trust.key_id, "firmware-key-1");
+    std::strcpy(trust.algorithm, "ECDSA_P256");
+    std::strcpy(trust.public_key_pem, "-----BEGIN PUBLIC KEY-----test");
+    fota::FotaClient client(
+        fota::fota_dependencies_t{
+            transport, updater, nullptr, crypto, device, system, clock, logger
+        },
+        fota::fota_config_defaults(), trust,
+        "https://example.com", "esp32dev", "1.0.0");
+    expect(client.begin() == fota::fota_error_t::ok,
+           "fallback interval client must begin");
+    (void)client.tick();
+    (void)client.tick();
+    (void)client.tick();
+    (void)client.tick();
+    expect(client.tick() == fota::fota_error_t::no_update &&
+               client.state() == fota::fota_state_t::completed,
+           "no-update manifest without interval must parse");
+    (void)client.tick();
+    clock.now = 3600999U;
+    expect(client.tick() == fota::fota_error_t::ok &&
+               client.state() == fota::fota_state_t::idle,
+           "omitted interval must use the configured default");
+    clock.now = 3601000U;
+    expect(client.tick() == fota::fota_error_t::ok &&
+               client.state() == fota::fota_state_t::initializing,
+           "configured default interval must eventually trigger a check");
+}
 } // namespace
 
 int main() {
     test_full_lifecycle();
     test_signature_abort_and_rollback();
+    test_manifest_field_validation();
+    test_check_interval_default_fallback();
     if (failures != 0) return 1;
     std::printf("PASS: fota integration tests\n");
     return 0;

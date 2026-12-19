@@ -37,11 +37,14 @@ struct fota_client_manifest_t {
     char firmware_id[64];
     char hardware_model[64];
     char sha256_hex[65];
+    char hash_algorithm[16];
     char signature_base64[512];
     char signature_algorithm[16];
     char public_key_id[32];
     char download_url[512];
     uint32_t file_size;
+    uint32_t expires_in;
+    uint32_t check_interval_seconds;
 };
 
 /**
@@ -84,6 +87,8 @@ private:
     fota_state_t state_;
     fota_error_t last_error_;
     uint64_t last_check_ms_;
+    uint64_t manifest_expiry_ms_;
+    uint32_t effective_check_interval_ms_;
     fota_client_manifest_t manifest_;
     fota_verification_manifest_t verification_manifest_;
     fota_update_session_t update_session_;
