@@ -51,6 +51,8 @@
       "library.json",
       "library.properties",
       "keywords.txt",
+      "CMakeLists.txt",
+      "idf_component.yml",
       "LICENSE",
       "CHANGELOG.md",
       "README.md",

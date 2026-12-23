@@ -26,25 +26,99 @@ jobs:
         run: cmake --build "${RUNNER_TEMP}/fota-client-build" --parallel
       - name: Run host tests
         run: ctest --test-dir "${RUNNER_TEMP}/fota-client-build" --output-on-failure
-      - name: Package release archive
-        run: pio pkg pack . --output "${RUNNER_TEMP}/fota-client-${GITHUB_REF_NAME}.tar.gz"
+      - name: Package PlatformIO and Arduino assets
+        env:
+          PLATFORMIO_ARCHIVE: ${{ runner.temp }}/fota-client-${{ github.ref_name }}-platformio.tar.gz
+          ARDUINO_ARCHIVE: ${{ runner.temp }}/fota-client-${{ github.ref_name }}-arduino.zip
+        run: |
+          pio pkg pack . --output "${PLATFORMIO_ARCHIVE}"
+          python scripts/prepare-release-assets.py "${PLATFORMIO_ARCHIVE}" "${ARDUINO_ARCHIVE}"
+          (
+            cd "${RUNNER_TEMP}"
+            sha256sum \
+              "fota-client-${GITHUB_REF_NAME}-platformio.tar.gz" \
+              "fota-client-${GITHUB_REF_NAME}-arduino.zip" \
+              > "fota-client-${GITHUB_REF_NAME}-SHA256SUMS.txt"
+            sha256sum --check "fota-client-${GITHUB_REF_NAME}-SHA256SUMS.txt"
+          )
       - uses: actions/upload-artifact@v4
         with:
           name: release-package
-          path: ${{ runner.temp }}/fota-client-${{ github.ref_name }}.tar.gz
+          path: |
+            ${{ runner.temp }}/fota-client-${{ github.ref_name }}-platformio.tar.gz
+            ${{ runner.temp }}/fota-client-${{ github.ref_name }}-arduino.zip
+            ${{ runner.temp }}/fota-client-${{ github.ref_name }}-SHA256SUMS.txt
           if-no-files-found: error
 
-  release:
+  github-release:
     name: Publish GitHub Release
     needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      publish_platformio: ${{ steps.platformio-secret.outputs.enabled }}
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: release-package
           path: ${{ runner.temp }}/release-package
+      - uses: actions/checkout@v4
+      - name: Prepare release notes from the changelog
+        uses: actions/github-script@v7
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        with:
+          script: |
+            const fs = require("node:fs");
+            const tag = process.env.RELEASE_TAG;
+            const version = tag.replace(/^v/, "");
+            const changelog = fs.readFileSync("CHANGELOG.md", "utf8").split(/\r?\n/);
+            const headingIndex = changelog.findIndex((line) => line.startsWith(`## [${version}]`));
+            let versionNotes = "";
+            if (headingIndex !== -1) {
+              let endIndex = headingIndex + 1;
+              while (endIndex < changelog.length && !/^## /.test(changelog[endIndex])) {
+                endIndex += 1;
+              }
+              versionNotes = changelog.slice(headingIndex + 1, endIndex).join("\n").trim();
+            }
+
+            const generated = await github.rest.repos.generateReleaseNotes({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tag_name: tag,
+            });
+            let body = (generated.data.body || "").trim();
+            if (!body) {
+              body = `Release ${tag}.`;
+            }
+            const releaseBase = `https://github.com/${context.repo.owner}/${context.repo.repo}/releases/download/${tag}`;
+            const installation = [
+              "### Installation",
+              "",
+              "| IDE | Install |",
+              "| --- | --- |",
+              `| PlatformIO IDE | [PlatformIO package](${releaseBase}/fota-client-${tag}-platformio.tar.gz) |`,
+              `| Arduino IDE | [Add .ZIP Library](${releaseBase}/fota-client-${tag}-arduino.zip) or install \`fota-client\` from Library Manager |`,
+              "| Wokwi | Add `fota-client` to `libraries.txt` after it is available in the Arduino Library Registry. |",
+              "| ESP-IDF | Extract the PlatformIO package archive and build an example under `examples/espidf/espressif32/`. |",
+              `| SHA-256 | [Checksums](${releaseBase}/fota-client-${tag}-SHA256SUMS.txt) |`,
+            ].join("\n");
+            if (versionNotes) {
+              const fullChangelog = /^\*\*Full Changelog\*\*:.*$/m.exec(body);
+              if (fullChangelog) {
+                body = `${body.slice(0, fullChangelog.index).trimEnd()}\n\n${installation}\n\n${versionNotes}\n\n${body.slice(fullChangelog.index).trimStart()}`;
+              } else {
+                body = `${body}\n\n${installation}\n\n${versionNotes}`;
+              }
+            } else {
+              const fullChangelog = /^\*\*Full Changelog\*\*:.*$/m.exec(body);
+              body = fullChangelog
+                ? `${body.slice(0, fullChangelog.index).trimEnd()}\n\n${installation}\n\n${body.slice(fullChangelog.index).trimStart()}`
+                : `${body}\n\n${installation}`;
+            }
+            fs.writeFileSync(`${process.env.RUNNER_TEMP}/release-notes.md`, `${body.trim()}\n`);
       - name: Set release type
         id: release-type
         env:
@@ -62,15 +136,30 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
-          files: ${{ runner.temp }}/release-package/*.tar.gz
-          generate_release_notes: true
+          files: |
+            ${{ runner.temp }}/release-package/fota-client-${{ github.ref_name }}-platformio.tar.gz
+            ${{ runner.temp }}/release-package/fota-client-${{ github.ref_name }}-arduino.zip
+            ${{ runner.temp }}/release-package/fota-client-${{ github.ref_name }}-SHA256SUMS.txt
+          body_path: ${{ runner.temp }}/release-notes.md
           prerelease: ${{ steps.release-type.outputs.prerelease }}
           make_latest: ${{ steps.release-type.outputs.make_latest }}
+      - name: Check optional PlatformIO publish credentials
+        id: platformio-secret
+        env:
+          PLATFORMIO_AUTH_TOKEN: ${{ secrets.PLATFORMIO_AUTH_TOKEN }}
+        run: |
+          if [[ -n "${PLATFORMIO_AUTH_TOKEN}" ]]; then
+            echo "enabled=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "enabled=false" >> "${GITHUB_OUTPUT}"
+          fi
 
   publish-platformio:
     name: Publish to PlatformIO Registry
-    needs: release
+    needs: github-release
+    if: ${{ !contains(github.ref_name, '-') && needs.github-release.outputs.publish_platformio == 'true' }}
     runs-on: ubuntu-latest
+    # Published PlatformIO package versions are immutable. Add PLATFORMIO_AUTH_TOKEN under Settings → Secrets and variables → Actions to enable publishing.
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -80,14 +169,9 @@ jobs:
         with:
           python-version: "3.x"
       - run: python -m pip install --disable-pip-version-check platformio
-      - name: Publish package when credentials are configured
+      - name: Publish package
         env:
-          PLATFORMIO_TOKEN: ${{ secrets.PLATFORMIO_TOKEN }}
-          PACKAGE_ARCHIVE: ${{ runner.temp }}/release-package/fota-client-${{ github.ref_name }}.tar.gz
+          PLATFORMIO_AUTH_TOKEN: ${{ secrets.PLATFORMIO_AUTH_TOKEN }}
+          PACKAGE_ARCHIVE: ${{ runner.temp }}/release-package/fota-client-${{ github.ref_name }}-platformio.tar.gz
         run: |
-          if [[ -z "${PLATFORMIO_TOKEN}" ]]; then
-            echo "PLATFORMIO_TOKEN is not configured; skipping PlatformIO publication." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          PLATFORMIO_AUTH_TOKEN="${PLATFORMIO_TOKEN}" \
-            pio pkg publish --no-interactive --owner NodeWave-EA "${PACKAGE_ARCHIVE}"
+          pio pkg publish --no-interactive --owner NodeWave-EA "${PACKAGE_ARCHIVE}"

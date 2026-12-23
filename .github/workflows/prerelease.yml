@@ -30,12 +30,28 @@ jobs:
         run: cmake --build "${RUNNER_TEMP}/fota-client-build" --parallel
       - name: Run host tests
         run: ctest --test-dir "${RUNNER_TEMP}/fota-client-build" --output-on-failure
-      - name: Package release archive
-        run: pio pkg pack . --output "${RUNNER_TEMP}/fota-client-prerelease.tar.gz"
+      - name: Package PlatformIO and Arduino assets
+        env:
+          PLATFORMIO_ARCHIVE: ${{ runner.temp }}/fota-client-prerelease-platformio.tar.gz
+          ARDUINO_ARCHIVE: ${{ runner.temp }}/fota-client-prerelease-arduino.zip
+        run: |
+          pio pkg pack . --output "${PLATFORMIO_ARCHIVE}"
+          python scripts/prepare-release-assets.py "${PLATFORMIO_ARCHIVE}" "${ARDUINO_ARCHIVE}"
+          (
+            cd "${RUNNER_TEMP}"
+            sha256sum \
+              fota-client-prerelease-platformio.tar.gz \
+              fota-client-prerelease-arduino.zip \
+              > fota-client-prerelease-SHA256SUMS.txt
+            sha256sum --check fota-client-prerelease-SHA256SUMS.txt
+          )
       - uses: actions/upload-artifact@v4
         with:
           name: prerelease-package
-          path: ${{ runner.temp }}/fota-client-prerelease.tar.gz
+          path: |
+            ${{ runner.temp }}/fota-client-prerelease-platformio.tar.gz
+            ${{ runner.temp }}/fota-client-prerelease-arduino.zip
+            ${{ runner.temp }}/fota-client-prerelease-SHA256SUMS.txt
           if-no-files-found: error
 
   prerelease:
@@ -56,7 +72,17 @@ jobs:
         run: |
           short_sha="$(git rev-parse --short "${GITHUB_SHA}")"
           subject="$(git show -s --format=%s "${GITHUB_SHA}")"
-          printf 'Commit: `%s`\n\n%s\n' "${short_sha}" "${subject}" > "${RUNNER_TEMP}/release-notes.md"
+          {
+            printf 'Commit: `%s`\n\n%s\n\n' "${short_sha}" "${subject}"
+            cat <<'EOF'
+          ### Installation
+
+          - PlatformIO IDE: `fota-client-prerelease-platformio.tar.gz`
+          - Arduino IDE: `fota-client-prerelease-arduino.zip` (Add .ZIP Library)
+          - Wokwi: add `fota-client` to `libraries.txt` after Arduino Library Registry availability.
+          - Checksums: `fota-client-prerelease-SHA256SUMS.txt`
+          EOF
+          } > "${RUNNER_TEMP}/release-notes.md"
       - name: Move rolling tag to this commit
         run: |
           git tag --force prerelease-latest "${GITHUB_SHA}"
@@ -68,7 +94,10 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Rolling pre-release
           body_path: ${{ runner.temp }}/release-notes.md
-          files: ${{ runner.temp }}/release-package/fota-client-prerelease.tar.gz
+          files: |
+            ${{ runner.temp }}/release-package/fota-client-prerelease-platformio.tar.gz
+            ${{ runner.temp }}/release-package/fota-client-prerelease-arduino.zip
+            ${{ runner.temp }}/release-package/fota-client-prerelease-SHA256SUMS.txt
           prerelease: true
           make_latest: false
           overwrite_files: true

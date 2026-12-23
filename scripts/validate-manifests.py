@@ -82,6 +82,10 @@ def validate() -> list[str]:
 
         if isinstance(export, dict) and "src/**" not in export.get("include", []):
             errors.append("library.json export.include must include 'src/**'")
+        if isinstance(export, dict):
+            for path in ("CMakeLists.txt", "idf_component.yml", "platforms/espressif32/espidf/**"):
+                if path not in export.get("include", []):
+                    errors.append(f"library.json export.include must include {path!r}")
 
         for source_dir in (
             ROOT / "core" / "src",
