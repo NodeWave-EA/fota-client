@@ -1,6 +1,6 @@
 {
   "name": "fota-client",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Portable firmware-over-the-air client for ESP32 and ESP8266",
   "keywords": [
     "fota",
