@@ -1,10 +1,10 @@
 // Select an ESP32 board with an OTA-capable partition scheme matching the firmware size.
-#include <fota-client.h>
 #include "esp32_fota_client.h"
 
 #include <Arduino.h>
 #include <ETH.h>
 #include <SPI.h>
+#include <fota-client.h>
 #include <time.h>
 
 #define W5500_PHY_ADDR 1

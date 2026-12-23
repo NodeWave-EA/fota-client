@@ -1,7 +1,6 @@
 // Select an ESP32 board with an OTA-capable partition scheme sized for your firmware.
-#include <fota-client.h>
-
 #include <Arduino.h>
+#include <fota-client.h>
 
 void setup() {
     Serial.begin(115200);
