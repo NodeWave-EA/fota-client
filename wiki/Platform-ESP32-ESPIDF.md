@@ -78,7 +78,7 @@ Install ESP-IDF v6.1.1 and set `IDF_PATH`, then from the selected project
 directory:
 
 ```sh
-cd examples/espressif32/espidf/Basic
+cd examples/espidf/espressif32/Basic
 idf.py set-target esp32s3
 idf.py build
 idf.py -p PORT flash monitor

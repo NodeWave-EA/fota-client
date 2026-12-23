@@ -35,9 +35,9 @@ rollback API. Do not describe this as rollback protection.
 
 ## Build and upload
 
-All three example PlatformIO environments use `board = nodemcuv2`, framework
-`arduino`, GNU C++14, `-Wall -Wextra -Werror`, and source filters for core,
-ESP8266 adapters, and one example. They set
+All three PlatformIO projects use `board = nodemcuv2`, framework `arduino`,
+GNU C++14, `-Wall -Wextra -Werror`, `src/main.cpp`, and a local library
+dependency on this checkout. They set
 `board_build.ldscript = eagle.flash.4m2m.ld`; the linker script is supplied by
 the ESP8266 PlatformIO platform package, not stored in this repository.
 ManualTrigger and FailClosedSecurity additionally define
@@ -45,7 +45,7 @@ ManualTrigger and FailClosedSecurity additionally define
 buffer.
 
 ```sh
-cd examples/espressif8266/arduino/Basic
+cd examples/platformio/espressif8266/Basic
 pio run -e esp8266
 pio run -e esp8266 -t upload
 pio device monitor -b 115200

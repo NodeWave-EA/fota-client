@@ -55,9 +55,10 @@ examples present in the repository from the builds verified for each suite.
 
 | Platform / framework | Examples | Build status |
 | --- | --- | --- |
-| ESP32 / ESP-IDF | `espressif32/espidf/{Basic,CallbacksAndProgress,FailClosedSecurity,FullFeatured,ManualTrigger,PinnedCA_And_NVS}/` | `Basic` is documented as built with ESP-IDF v6.1.1 for ESP32-S3. The other five are present but not individually build-verified. |
-| ESP32 / Arduino | `espressif32/arduino/{Basic,CallbacksAndProgress,FailClosedSecurity,FullFeatured,ManualTrigger,PinnedCA_And_NVS}/` | Basic build-recorded for ESP32-S3; other five are present, not individually build-verified in the platform support record. |
-| ESP8266 / Arduino | `espressif8266/arduino/{Basic,FailClosedSecurity,ManualTrigger}/` | Basic build-recorded for NodeMCU v2; other two are present, not individually build-verified in the platform support record. |
+| Arduino IDE | `Basic/Basic.ino`, `arduino/espressif32/*/*.ino`, `arduino/espressif8266/*/*.ino` | Each sketch is named after its containing folder and carries any required helper header locally. |
+| ESP32 / PlatformIO | `platformio/espressif32/{Basic,CallbacksAndProgress,Ethernet,FailClosedSecurity,FullFeatured,ManualTrigger,PinnedCA_And_NVS}/` | Each project has its own `platformio.ini` and `src/main.cpp`; projects reference this checkout as a local library dependency. |
+| ESP8266 / PlatformIO | `platformio/espressif8266/{Basic,FailClosedSecurity,ManualTrigger}/` | Each project has its own `platformio.ini` and `src/main.cpp`; projects reference this checkout as a local library dependency. |
+| ESP32 / ESP-IDF | `espidf/espressif32/{Basic,CallbacksAndProgress,CustomTransportCellular,Ethernet,FailClosedSecurity,FullFeatured,ManualTrigger,PinnedCA_And_NVS}/` | `Basic` is documented as built with ESP-IDF v6.1.1 for ESP32-S3. The other projects are present but not individually build-verified. |
 
 These are example applications, not a claim of device-level validation.
 Provision the device credentials, server URL, TLS trust anchor, and signing
@@ -76,23 +77,28 @@ ctest --test-dir build --output-on-failure
 ESP-IDF v6.1.1, from the Basic example project:
 
 ```sh
-cd examples/espressif32/espidf/Basic
+cd examples/espidf/espressif32/Basic
 idf.py set-target esp32s3 && idf.py build
 ```
 
 ESP32-S3 Arduino via PlatformIO:
 
 ```sh
-cd examples/espressif32/arduino/Basic
+cd examples/platformio/espressif32/Basic
 pio run -e esp32s3
 ```
 
 ESP8266 Arduino via PlatformIO:
 
 ```sh
-cd examples/espressif8266/arduino/Basic
+cd examples/platformio/espressif8266/Basic
 pio run -e esp8266
 ```
+
+For Arduino IDE, install/open this library and select a sketch under
+`File → Examples → fota-client`, or open a sketch from
+`examples/arduino/<platform>/<Example>/<Example>.ino`. Choose the board and an
+OTA-capable partition/flash layout noted at the top of each sketch.
 
 From the repository root, `platformio.ini` defaults to `esp32s3`. Override it
 with `pio run -e <env>` to build another root environment:

@@ -27,32 +27,32 @@ and `enable_storage`. It exposes `begin()`, `tick()`, `cancel()`,
 
 ## PlatformIO build configuration
 
-Each example has an independent `platformio.ini` with `src_dir =
-../../../../`, environment `esp32s3`, platform `espressif32`, board
-`esp32-s3-devkitc-1`, framework `arduino`, and include paths to core,
-interfaces, and this adapter directory. It sets GNU C++14 and `-Wall
--Wextra -Werror`; `build_src_filter` selects core, platform adapter, and that
-single example.
+Each PlatformIO example has an independent `platformio.ini`, environment
+`esp32s3`, platform `espressif32`, board `esp32-s3-devkitc-1`, framework
+`arduino`, and `src/main.cpp`. It sets GNU C++14 and `-Wall -Wextra -Werror`,
+and references the checkout as a local library dependency.
 
 Build and upload:
 
 ```sh
-cd examples/espressif32/arduino/Basic
+cd examples/platformio/espressif32/Basic
 pio run -e esp32s3
 pio run -e esp32s3 -t upload
 pio device monitor -b 115200
 ```
 
-Use the corresponding example directory for the other five sketches.
+Use the corresponding project under `examples/platformio/espressif32/` for the
+other PlatformIO examples. Arduino IDE sketches are separate, self-contained
+copies under `examples/arduino/espressif32/`.
 The checked-in examples generally call `WiFi.begin()` without credentials;
 provision Wi-Fi or adapt setup before expecting connectivity. The root
-`platformio.ini` uses the separate `board = esp32dev` environment and
-`examples/espressif32/arduino/Basic` source filter.
+`platformio.ini` uses the separate `board = esp32dev` environment and the
+`examples/platformio/espressif32/Basic/src/` source filter.
 
 ## Partition layout
 
-Five of six example `platformio.ini` files select local `min_spiffs.csv`
-(Basic does not override the PlatformIO default). The selected CSV contains:
+Six of seven PlatformIO projects select local `min_spiffs.csv`; Ethernet uses
+its own `partitions.csv`. The selected Minimal SPIFFS table contains:
 
 | Name | Offset | Size | Purpose |
 | --- | ---: | ---: | --- |
