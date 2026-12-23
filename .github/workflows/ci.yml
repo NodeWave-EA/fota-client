@@ -24,7 +24,11 @@ jobs:
       - run: python -m pip install --disable-pip-version-check pyyaml platformio
       - name: Validate package manifests and workflow YAML
         run: python scripts/validate-manifests.py
-      - name: Check formatting on changed C/C++ sources
+      - name: Lint Markdown
+        run: >-
+          npx --yes markdownlint-cli@0.50.1 --config .markdownlint.json README.md
+          CONTRIBUTING.md "wiki/**/*.md" "examples/**/*.md"
+      - name: Check formatting on changed C/C++ and Arduino sources
         env:
           GITHUB_BASE_REF: ${{ github.base_ref }}
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}

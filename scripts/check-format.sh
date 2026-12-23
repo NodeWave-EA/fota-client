@@ -29,7 +29,7 @@ if (($# == 1)); then
     fi
     mapfile -t source_files < <(
         printf '%s\n' "${source_files[@]}" |
-            grep -E '^(core|interfaces|platforms|tests|examples)/.*\.(h|hpp|c|cc|cpp|cxx)$' || true
+            grep -E '^(core|interfaces|platforms|tests|examples)/.*\.(h|hpp|c|cc|cpp|cxx|ino)$' || true
     )
 else
     mapfile -d '' source_files < <(
@@ -37,7 +37,7 @@ else
             \( -path '*/.pio' -o -path '*/.pio/*' -o -path '*/build' -o -path '*/build/*' \
                -o -path '*/managed_components' -o -path '*/managed_components/*' \) -prune -o \
             -type f \( -name '*.h' -o -name '*.hpp' -o -name '*.c' -o -name '*.cc' \
-                       -o -name '*.cpp' -o -name '*.cxx' \) -print0
+                       -o -name '*.cpp' -o -name '*.cxx' -o -name '*.ino' \) -print0
     )
 fi
 

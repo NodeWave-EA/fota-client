@@ -14,7 +14,7 @@ mapfile -d '' source_files < <(
         \( -path '*/.pio' -o -path '*/.pio/*' -o -path '*/build' -o -path '*/build/*' \
            -o -path '*/managed_components' -o -path '*/managed_components/*' \) -prune -o \
         -type f \( -name '*.h' -o -name '*.hpp' -o -name '*.c' -o -name '*.cc' \
-                   -o -name '*.cpp' -o -name '*.cxx' \) -print0
+                   -o -name '*.cpp' -o -name '*.cxx' -o -name '*.ino' \) -print0
 )
 
 if ((${#source_files[@]} == 0)); then

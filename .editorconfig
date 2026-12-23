@@ -10,7 +10,7 @@ indent_size = 4
 [*.{md,yml,yaml,json,ini}]
 indent_size = 2
 
-[*.{h,hpp,c,cc,cpp,cxx}]
+[*.{h,hpp,c,cc,cpp,cxx,ino}]
 indent_size = 4
 
 [CMakeLists.txt]
