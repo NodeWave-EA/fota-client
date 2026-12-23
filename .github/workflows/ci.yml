@@ -97,5 +97,5 @@ jobs:
         with:
           esp_idf_version: v6.1.1
           target: ${{ matrix.target }}
-          path: examples/espressif32/espidf/Basic
+          path: examples/espidf/espressif32/Basic
           command: idf.py build
