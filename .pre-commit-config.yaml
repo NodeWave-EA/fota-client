@@ -6,14 +6,28 @@ repos:
       - id: end-of-file-fixer
       - id: check-yaml
       - id: check-json
-  - repo: https://github.com/pre-commit/mirrors-clang-format
-    rev: v18.1.8
-    hooks:
-      - id: clang-format
-        args: [--dry-run, --Werror]
-        types_or: [c, c++]
+      - id: check-added-large-files
+        args: [--maxkb=500]
   - repo: local
     hooks:
+      - id: clang-format
+        name: Check C/C++ and Arduino sketch formatting
+        entry: scripts/check-format.sh
+        language: system
+        files: '^(core|interfaces|platforms|tests|examples)/.*\.(h|hpp|c|cc|cpp|cxx|ino)$'
+        pass_filenames: false
+      - id: validate-manifests
+        name: Validate package manifests and workflow YAML
+        entry: python3 scripts/validate-manifests.py
+        language: system
+        always_run: true
+        pass_filenames: false
+      - id: reject-staged-artifacts
+        name: Reject generated artifacts and environment files
+        entry: python3 scripts/check-staged-artifacts.py
+        language: system
+        always_run: true
+        pass_filenames: false
       - id: conventional-commit
         name: check Conventional Commit message
         entry: python3 scripts/check-commit-message.py
@@ -27,3 +41,9 @@ repos:
         language: script
         stages: [pre-push]
         pass_filenames: false
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.50.1
+    hooks:
+      - id: markdownlint
+        args: [--config, .markdownlint.json]
+        files: '(^README\.md$|^CONTRIBUTING\.md$|^(wiki|examples)/.*\.md$)'

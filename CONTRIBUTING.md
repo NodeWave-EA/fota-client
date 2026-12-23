@@ -36,15 +36,19 @@ configured. ESP Component Registry publishing remains optional.
 
 ### Option 1: Using `pre-commit` (recommended)
 
-Install [pre-commit](https://pre-commit.com/) and `clang-format`, then enable
-the repository hooks:
+Install [pre-commit](https://pre-commit.com/) with
+`python3 -m pip install --user pre-commit` and install `clang-format` and
+Node.js/npm. Enable the repository hooks:
 
 ```sh
-pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
+pre-commit install
+pre-commit install --hook-type commit-msg
+pre-commit install --hook-type pre-push
 ```
 
-The hooks check whitespace, YAML/JSON syntax, staged C/C++ formatting, commit
-subjects, and remind you to run CTest before pushing.
+The hooks check whitespace, YAML/JSON syntax, large files and generated
+artifacts, C/C++ and `.ino` formatting, package manifests, Markdown, Conventional
+Commit subjects, and remind you to run CTest before pushing.
 
 ### Option 2: Direct Git hooks (without installing `pre-commit`)
 
@@ -62,4 +66,4 @@ whitespace checks.)*
 
 Run all repository formatting checks with `scripts/check-format.sh`; use
 `scripts/format.sh` only when you intend to apply formatting to the full source
-tree.
+tree. Markdown linting is run in CI and through the pre-commit hook.
