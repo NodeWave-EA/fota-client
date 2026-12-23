@@ -34,26 +34,37 @@ configured. ESP Component Registry publishing remains optional.
 
 ## Local checks and hooks
 
-### Option 1: Using `pre-commit` (recommended)
+### Option 1: Using `prek` (recommended)
 
-Install [pre-commit](https://pre-commit.com/) with
-`python3 -m pip install --user pre-commit` and install `clang-format` and
-Node.js/npm. Enable the repository hooks:
+Install `prek` (tested with 0.6.2), `clang-format`, and Node.js/npm. Register
+the repository hooks and run the complete suite with:
 
 ```sh
-pre-commit install
-pre-commit install --hook-type commit-msg
-pre-commit install --hook-type pre-push
+prek install
+prek install --hook-type commit-msg
+prek run --all-files
 ```
 
 The hooks check whitespace, YAML/JSON syntax, large files and generated
 artifacts, C/C++ and `.ino` formatting, package manifests, Markdown, Conventional
-Commit subjects, and remind you to run CTest before pushing.
+Commit subjects. Use either `prek` or the fallback below, not both.
 
-### Option 2: Direct Git hooks (without installing `pre-commit`)
+### Option 2: Using Python `pre-commit` (fallback)
 
-If you do not want to install `pre-commit`, you can hook the repository scripts
-directly into `.git/hooks/`:
+Install [pre-commit](https://pre-commit.com/) with
+`python3 -m pip install --user pre-commit`, then register the same hooks and run
+the complete suite:
+
+```sh
+pre-commit install
+pre-commit install --hook-type commit-msg
+pre-commit run --all-files
+```
+
+### Option 3: Direct Git hooks
+
+If you do not want to install `prek` or `pre-commit`, you can hook the repository
+scripts directly into `.git/hooks/`:
 
 ```sh
 printf '#!/bin/sh\nexec ./scripts/check-format.sh\n' > .git/hooks/pre-commit
@@ -61,8 +72,8 @@ printf '#!/bin/sh\nexec python3 ./scripts/check-commit-message.py "$1"\n' > .git
 chmod +x .git/hooks/pre-commit .git/hooks/commit-msg
 ```
 
-*(Note: `pre-commit` is still recommended for the extra YAML/JSON syntax and
-whitespace checks.)*
+*(Note: the direct hooks only check formatting and commit messages; use `prek`
+or `pre-commit` for the full suite.)*
 
 Run all repository formatting checks with `scripts/check-format.sh`; use
 `scripts/format.sh` only when you intend to apply formatting to the full source
