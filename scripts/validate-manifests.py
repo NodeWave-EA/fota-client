@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate package metadata and repository workflow YAML syntax."""
+"""Validate package metadata, Arduino layout, and repository workflow YAML syntax."""
 
 import argparse
 import json
@@ -12,6 +12,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+PARENT_INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]\.\./', re.MULTILINE)
 
 
 def read_properties(path: Path) -> dict[str, str]:
@@ -65,10 +66,51 @@ def validate() -> list[str]:
             "category",
             "architectures",
             "url",
+            "includes",
         )
         for field in required_properties:
             if not properties.get(field):
                 errors.append(f"library.properties is missing {field!r}")
+        if properties.get("includes") != "fota-client.h":
+            errors.append("library.properties includes must expose 'fota-client.h'")
+
+        build = library.get("build")
+        if not isinstance(build, dict) or build.get("includeDir") != "src":
+            errors.append("library.json build.includeDir must be 'src'")
+        elif not {"-<*>", "+<src/*.cpp>"}.issubset(set(build.get("srcFilter", []))):
+            errors.append("library.json build.srcFilter must compile only Arduino src wrappers")
+
+        if isinstance(export, dict) and "src/**" not in export.get("include", []):
+            errors.append("library.json export.include must include 'src/**'")
+
+        for source_dir in (
+            ROOT / "core" / "src",
+            ROOT / "platforms" / "espressif32" / "arduino",
+            ROOT / "platforms" / "espressif8266" / "arduino",
+        ):
+            for source in sorted(source_dir.glob("*.cpp")):
+                if not (ROOT / "src" / source.name).is_file():
+                    errors.append(
+                        f"Arduino src wrapper is missing for {source.relative_to(ROOT)}"
+                    )
+            for header in sorted(source_dir.glob("*.h")):
+                if not (ROOT / "src" / header.name).is_file():
+                    errors.append(
+                        f"Arduino src header wrapper is missing for {header.relative_to(ROOT)}"
+                    )
+
+        arduino_examples = ROOT / "examples" / "arduino"
+        for sketch in sorted(arduino_examples.rglob("*.ino")):
+            if sketch.stem != sketch.parent.name:
+                errors.append(f"Arduino sketch filename must match its folder: {sketch.relative_to(ROOT)}")
+        for path in sorted(arduino_examples.rglob("*")):
+            if path.is_file() and path.suffix in {".ino", ".h", ".cpp"}:
+                contents = path.read_text(encoding="utf-8")
+                if PARENT_INCLUDE.search(contents):
+                    errors.append(
+                        "Arduino example must not use parent-relative includes: "
+                        f"{path.relative_to(ROOT)}"
+                    )
 
         if properties.get("name", "").startswith("Arduino"):
             errors.append("library.properties name must not start with 'Arduino'")

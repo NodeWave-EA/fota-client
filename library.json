@@ -33,14 +33,11 @@
     "examples/platformio/**"
   ],
   "build": {
-    "includeDir": "core/include",
+    "includeDir": "src",
     "srcDir": ".",
     "srcFilter": [
       "-<*>",
-      "+<core/src/*.cpp>",
-      "+<platforms/espressif32/arduino/*.cpp>",
-      "+<platforms/espressif32/espidf/*.cpp>",
-      "+<platforms/espressif8266/arduino/*.cpp>"
+      "+<src/*.cpp>"
     ],
     "flags": [
       "-Iinterfaces/include",

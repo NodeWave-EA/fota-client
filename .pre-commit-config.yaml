@@ -14,7 +14,7 @@ repos:
         name: Check C/C++ and Arduino sketch formatting
         entry: scripts/check-format.sh
         language: system
-        files: '^(core|interfaces|platforms|tests|examples)/.*\.(h|hpp|c|cc|cpp|cxx|ino)$'
+        files: '^(src|core|interfaces|platforms|tests|examples)/.*\.(h|hpp|c|cc|cpp|cxx|ino)$'
         pass_filenames: false
       - id: validate-manifests
         name: Validate package manifests and workflow YAML

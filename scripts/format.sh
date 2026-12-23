@@ -10,7 +10,7 @@ if ! command -v clang-format >/dev/null 2>&1; then
 fi
 
 mapfile -d '' source_files < <(
-    find core interfaces platforms tests examples \
+    find src core interfaces platforms tests examples \
         \( -path '*/.pio' -o -path '*/.pio/*' -o -path '*/build' -o -path '*/build/*' \
            -o -path '*/managed_components' -o -path '*/managed_components/*' \) -prune -o \
         -type f \( -name '*.h' -o -name '*.hpp' -o -name '*.c' -o -name '*.cc' \
